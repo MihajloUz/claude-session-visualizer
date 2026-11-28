@@ -294,8 +294,16 @@ body { display: grid; place-items: center; min-height: 100vh; font-family: var(-
   bottom: calc(var(--px) * 3); left: 50%; right: auto; transform: translateX(-50%);   /* fallback: above, centred */
   animation: none;
 }
-.mascot[data-chat="talking"][data-face="right"] .bubble { left: auto; right: 85%; transform: none; }
-.mascot[data-chat="talking"][data-face="left"]  .bubble { right: auto; left: 85%; transform: none; }
+/* The bubble's width is capped by the room left on its side (so it wraps instead of running off the playfield).
+   Bubble edge sits ~3.65cqw from the crab's centre; 3.15cqw more leaves room for the hard shadow. */
+.mascot[data-chat="talking"][data-face="right"] .bubble {
+  left: auto; right: 85%; transform: none;
+  max-width: clamp(14cqw, calc((var(--chat-x) - 6.8) * 1cqw), calc(var(--px) * 34));
+}
+.mascot[data-chat="talking"][data-face="left"] .bubble {
+  right: auto; left: 85%; transform: none;
+  max-width: clamp(14cqw, calc((100 - var(--chat-x) - 6.8) * 1cqw), calc(var(--px) * 34));
+}
 .mascot[data-chat="talking"] .bubble::after, .mascot[data-chat="talking"] .bubble::before { content: none; }
 .mascot[data-chat="talking"][data-face] .bubble::after, .mascot[data-chat="talking"][data-face] .bubble::before {
   content: ""; position: absolute; top: auto; box-sizing: content-box; background: #fff; box-shadow: none;
