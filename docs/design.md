@@ -1,7 +1,7 @@
-# Agent Activity Visualizer: design (v2)
+# Agent Activity Visualizer: design (v3)
 
 Coordinator-owned. Ask the coordinator before changing this file.
-v2 includes the reviewer's findings B1–B4, S1–S7 and N1–N3.
+v2 includes the reviewer's findings B1–B4, S1–S7 and N1–N3. v3 adds crab mascots, more roles, and renames `guest` to `plain`.
 
 ## What it is
 A cozy web page with a playfield where each Claude Code session working in this folder is a little mascot.
@@ -54,12 +54,32 @@ Subagent tool calls carry the parent's session_id, so they animate the parent ma
   - WebFetch: host only. WebSearch: the query.
   - Agent/Task: description
   - otherwise: omitted
-- `role`: always stamped from `agentviz/roles/<session_id>` (one file per session holding the role word). Absent means `guest`.
+- `role`: always stamped from `agentviz/roles/<session_id>` (one file per session holding the role word). Absent means `plain`.
 - `cwd`: the session's cwd, kept for the later user-level install
 
+## Roles
+Every mascot is a **Claude crab**: the small, blocky, terracotta Claude Code crab, with a per-role accessory and prop.
+Known roles (each has its own home spot and accessory):
+| role | home spot | accessory idea |
+|---|---|---|
+| coder | desk + monitor | headphones |
+| reviewer | armchair | magnifier + round glasses |
+| designer | easel | beret + brush |
+| joker | rug | jester hat |
+| planner | whiteboard / map table | hard hat or rolled blueprint |
+| tester | test bench | lab goggles + checklist |
+| debugger | bug corner | bug net + headlamp |
+| researcher | bookshelf | explorer hat + telescope |
+| docs | writing nook | quill + scroll |
+| security | by the door | shield + little cap |
+| devops | server rack | wrench + hard hat |
+| plain | visitor bench | no accessory: the bare crab |
+A session with no role, or with a role not in this list, is `plain`. An unknown role's name still shows as its label.
+(Roles come from Anthropic's subagent examples (code reviewer, debugger, test runner), the built-in Explore/Plan agents, and common community subagent sets.)
+
 ## Role claim
-- A Bash command that is **exactly** `echo agentviz-role=<role>` (regex `^\s*echo\s+agentviz-role=(coder|reviewer|designer|joker)\s*$`)
-  sets the role for that session. The list of roles is closed. The last claim wins.
+- A Bash command that is **exactly** `echo agentviz-role=<role>` (regex `^\s*echo\s+agentviz-role=([a-z][a-z0-9-]{1,20})\s*$`)
+  sets the role for that session. Any role word is stored. The frontend maps unknown ones to `plain`. The last claim wins.
 - On a claim, log.py writes `agentviz/roles/<session_id>` (tmp + `os.replace`, so there's no shared file and no race) and stamps the role on that line and every later one.
   Sanitize session_id to `[A-Za-z0-9_-]` before using it as a filename.
 - Two sessions with the same role are both shown. The second gets slot 2 at that role's home (see layout).
@@ -100,11 +120,11 @@ no arriving or leaving animations, no fail flashes, no bubbles. Mascots just app
   </div>
 </div>
 ```
-- `data-role`: coder | reviewer | designer | joker | guest
+- `data-role`: one of the known roles above, or `plain` (unknown roles render as `plain`, and `.label` shows the claimed name)
 - `data-state`: arriving | thinking | working | asking | waiting | idle | sleeping | leaving
 - `data-tool` (only while working, lowercase): read | edit | bash | web | agent | other
 - `data-fail="1"` for 2s after a failure
-- `data-slot`: 1, 2, … for duplicate roles. Guests are numbered on the visitor bench.
+- `data-slot`: 1, 2, … for duplicate roles. Plain crabs are numbered on the visitor bench.
 - SVGs are inlined, so the designer can animate inner parts by class (`.eyes`, `.arm`, `.prop-read`, `.prop-edit`, …).
 - Layout: the designer sets `--home-x/--home-y` per `data-role` (+ an offset per `data-slot`) in CSS. 16:9 playfield, scales to fit.
 - `asking` must be the most noticeable state, since it's the one the user needs to act on. Everything else stays calm.
