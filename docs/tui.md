@@ -164,3 +164,15 @@ The user wants to pile a bunch of agents into one split tmux window and talk to 
 - `+`: add an agent pane to the current crew: a role picker (known roles + free text validated by the regex), then split + re-tile.
   Only offered when the TUI itself runs inside a crew window.
 - The help overlay and bottom hints include J and +.
+
+### v1.2.1: reviewer criteria for the crew launcher and J (adopted)
+1. No shell: subprocess argv lists only. The cwd goes via tmux `-c DIR`, and `claude` + its prompt are SEPARATE argv items (a single string arg would be sh-parsed).
+   Test with DIR = `a b; touch PWNED $(id)`.
+2. The intro prompt is claude's positional arg (no send-keys). It's built only from the validated role + the folder **basename**. No free text.
+3. Never add permission-bypass flags. Crew sessions get the user's normal permission prompts.
+4. tmux session/window names are sanitized to `[A-Za-z0-9_-]`. An existing session gets attached or suffixed -2/-3. Never kill or reuse sessions we didn't create.
+5. With `$TMUX` set, create windows in the current session (or switch-client). Never nest.
+6. No tmux → a clear message, exit 1. In the TUI, J shows "tmux not available".
+7. pid → pane: list-panes pane_pid + a bounded ancestry check (reuse log.py's walk). Validate pane_id with `^%\d+$`. Cache with a TTL. Every tmux call gets timeout=2s.
+   The render loop never blocks (a brief stall is acceptable only on the J keypress).
+8. Before any attach/switch-client that takes over the terminal, the TUI restores the terminal and re-enters afterwards (the suspend path). Switching panes within the same window doesn't need it.
