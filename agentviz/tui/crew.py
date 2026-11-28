@@ -80,7 +80,7 @@ def roles_for(dir_, arg):
     return roles
 
 
-def ensure_hooks(dir_, ask=input):
+def ensure_hooks(dir_, ask=None):
     sys.path.insert(0, os.path.join(REPO, "agentviz"))
     import install
     files = install.project_files(dir_) + [install.user_settings()]
@@ -88,7 +88,7 @@ def ensure_hooks(dir_, ask=input):
         return True
     target = os.path.join(dir_, ".claude", "settings.local.json")
     try:
-        yes = ask("Add Claw'd hooks to %s? y/N " % target).strip().lower() == "y"
+        yes = (ask or input)("Add Claw'd hooks to %s? y/N " % target).strip().lower() == "y"
     except EOFError:
         yes = False
     if not yes:
@@ -163,6 +163,8 @@ def main(argv):
         d = os.path.realpath(os.path.expanduser(a.dir))
         if not os.path.isdir(d):
             raise CrewError("no such directory: %s" % a.dir)
+        if "\\" in d or "\n" in d:      # shlex.join quoting is POSIX; fish treats \ inside '' differently
+            raise CrewError("folder paths with a backslash or newline aren't supported for crew")
         if os.environ.get("HERDR_ENV") != "1":
             raise CrewError("crew needs herdr: run this from a herdr pane")
         roles = roles_for(d, a.roles)

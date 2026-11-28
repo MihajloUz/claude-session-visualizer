@@ -96,6 +96,12 @@ class Crew(unittest.TestCase):
             self.assertEqual(CR.main([self.dir]), 1)
         self.assertFalse(os.path.exists(self.log))                                         # herdr never called
 
+    def test_backslash_dir_rejected(self):
+        d = os.path.join(self.tmp.name, "x\\'y")
+        os.makedirs(d)
+        self.assertEqual(CR.main([d, "--roles", "coder"]), 1)
+        self.assertFalse(os.path.exists(self.log))
+
     def test_hooks_prompt_no_writes_nothing(self):
         CR.main([self.dir, "--roles", "coder"])
         self.assertFalse(os.path.exists(os.path.join(self.dir, ".claude", "settings.local.json")))
