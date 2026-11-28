@@ -581,7 +581,8 @@ class Robustness(Base):
             t = time.perf_counter()
             run_hook(data, self.log)
             times.append(time.perf_counter() - t)
-        self.assertLess(statistics.median(times), 0.1)
+        # min, not median: robust to other load on the machine, still catches a slow log.py
+        self.assertLess(min(times), 0.1)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,6 @@
-# Agent Playfield 🦀
+# Claw'd Studio 🦀
+
+![Claw'd Studio: a crew of Claude crabs in a pixel studio](docs/screenshot.png)
 
 A cozy little room where every Claude Code session working in this folder shows up as a crab.
 Crabs walk in when a session starts, fiddle with tool-specific props while they work, look thoughtful
@@ -83,11 +85,16 @@ Sessions in other projects can join the same room. Their hooks point at this che
 everything lands in this one log, and each crab gets a small folder tag when more than one folder is active.
 
 ```sh
-python3 agentviz/install.py --project ~/code/other-repo     # merges into its .claude/settings.json (backed up first)
+cd ~/code/other-repo && python3 ~/path/to/agentviz/install.py --project   # or: --project ~/code/other-repo
+python3 agentviz/install.py --list                                       # where are the hooks installed?
 python3 agentviz/install.py --project ~/code/other-repo --uninstall
-python3 agentviz/install.py --user                          # every folder: only PRINTS the block for ~/.claude/settings.json
-python3 agentviz/install.py --user --write                  # ...and this actually writes it
+python3 agentviz/install.py --uninstall --all                            # remove every install
 ```
+
+The hooks go into that folder's `.claude/settings.local.json`, which is personal and not committed. Use
+`--shared` for the committed `.claude/settings.json`. Existing settings and hooks are kept, and the old
+file is backed up next to it first. If hooks are already installed somewhere that would make sessions log
+everything twice, the installer stops and tells you where.
 
 ## Reset
 
