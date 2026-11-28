@@ -21,5 +21,10 @@ Last updated: 2026-11-28 ~23:25. If the coordinator session is gone, read this a
 - Next: install into the folders the user names. Motion has not been eyeballed yet (headless can't film it), so ask the user for feedback.
 - log.py is live: stage changes in agentviz/log_next.py and swap after the reviewer passes.
 
+## Next project: visual-claude TUI (docs/tui.md, 509e07d)
+- coder: model port → canvas/app loop → UI/panels → S folder picker → bin + install.py --bin
+- designer: agentviz/tui/art/** (palette, crab frames, props, room, STYLE.md)
+- reviewer: spec gaps, then each piece. The coordinator runs `install.py --bin` after review.
+
 ## Demo
 `python3 agentviz/server.py & python3 tests/fake_events.py`, then open http://localhost:8765
