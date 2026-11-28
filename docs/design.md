@@ -1,0 +1,118 @@
+# Agent Activity Visualizer: design (v2)
+
+Coordinator-owned. Ask the coordinator before changing this file.
+v2 includes the reviewer's findings B1–B4, S1–S7 and N1–N3.
+
+## What it is
+A cozy web page with a playfield where each Claude Code session working in this folder is a little mascot.
+Mascots walk in when a session starts, do something tool-specific while working, look thoughtful between
+tools, wave for attention when the session needs the user, nap when quiet, and walk out when the session ends.
+It should be pleasant on a side monitor: calm overall, readable at a glance, with personality in the details.
+
+```
+Claude Code ──hook──▶ agentviz/log.py ──append──▶ agentviz/events.jsonl ──tail──▶ server.py ──SSE──▶ web/
+```
+v1 scope: hooks are installed in this project's `.claude/settings.json`, so only sessions in this folder appear.
+A user-level install (any folder, mascot label shows the cwd basename) comes later.
+
+## Constraints
+- Python 3 stdlib only. No npm, no build step, no CDN.
+- **log.py: never raise, always exit 0, print nothing to stdout or stderr.** Hook stdout from SessionStart or
+  UserPromptSubmit gets injected into the model's context. Target is <50ms: run as `python3 -S`, import only json/os/sys/re/time.
+- **Never log:** file contents, diffs, env, the `prompt` field, Bash arguments, URL paths or query strings.
+- Appends: one `os.write()` of one full line (cap 1KB) to an fd opened with `O_APPEND`.
+- `agentviz/events.jsonl` and `agentviz/roles/` go in `.gitignore`. There's no rotation in v1. Document `> events.jsonl` to reset.
+
+## Files and owners
+| Path | Owner |
+|---|---|
+| `agentviz/log.py`, `agentviz/server.py`, `tests/` | coder |
+| `web/index.html`, `web/app.js` (state machine, SSE, DOM) | coder |
+| `web/style.css`, `web/mascots/*.svg`, `web/playfield.svg` | designer |
+| `web/quips.json` | joker (coder writes a placeholder until a joker exists) |
+| `docs/design.md`, `.claude/settings.json` (hook install) | coordinator |
+Don't edit files you don't own. Message the owner instead.
+
+## Hook input fields used
+`session_id`, `cwd`, `hook_event_name`, `tool_name`, `tool_input`, `source` (SessionStart), `reason` (SessionEnd).
+`tool_response` is not used, except that the coder checks whether this Claude Code version emits
+`PostToolUseFailure`. If it does, that event sets `"ok":false`. If it doesn't, there's no failure signal in v1.
+Subagent tool calls carry the parent's session_id, so they animate the parent mascot. That's intended.
+
+## Event line (events.jsonl)
+```json
+{"ts":"2026-11-28T23:10:04.123Z","session":"abc123","role":"coder","event":"PostToolUse","tool":"edit","tool_name":"Edit","target":"web/app.js","cwd":"/home/mihas/claude-code-visualizer"}
+```
+- `event`: SessionStart, SessionEnd, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure (if available), Notification, Stop, SubagentStop
+- `tool` (normalized, lowercase): `read` (Read/Grep/Glob), `edit` (Edit/Write/NotebookEdit/MultiEdit), `bash` (Bash/BashOutput),
+  `web` (WebFetch/WebSearch), `agent` (Agent/Task). Everything else (mcp__*, TodoWrite, Skill, …) is `other`.
+- `target`, max 80 chars:
+  - Read/Edit/Write/NotebookEdit: file_path relative to cwd
+  - Grep/Glob: the pattern
+  - Bash: argv[0] basename, plus the first non-flag token for git/npm/pnpm/yarn/cargo/pip/docker/python/python3/node/make.
+    **Never** other arguments. E.g. `git commit`, `pytest`, `python3 server.py`.
+  - WebFetch: host only. WebSearch: the query.
+  - Agent/Task: description
+  - otherwise: omitted
+- `role`: always stamped from `agentviz/roles/<session_id>` (one file per session holding the role word). Absent means `guest`.
+- `cwd`: the session's cwd, kept for the later user-level install
+
+## Role claim
+- A Bash command that is **exactly** `echo agentviz-role=<role>` (regex `^\s*echo\s+agentviz-role=(coder|reviewer|designer|joker)\s*$`)
+  sets the role for that session. The list of roles is closed. The last claim wins.
+- On a claim, log.py writes `agentviz/roles/<session_id>` (tmp + `os.replace`, so there's no shared file and no race) and stamps the role on that line and every later one.
+  Sanitize session_id to `[A-Za-z0-9_-]` before using it as a filename.
+- Two sessions with the same role are both shown. The second gets slot 2 at that role's home (see layout).
+
+## Server
+`agentviz/server.py`: a `ThreadingHTTPServer` bound to **127.0.0.1** (`--host` and `--port`, default 8765). Log path comes from `AGENTVIZ_LOG`,
+else `agentviz/events.jsonl` next to the script. log.py honors `AGENTVIZ_LOG` too.
+- Static files from `web/` only, with path traversal blocked.
+- `GET /events` (SSE): replay the last 500 lines, then send `event: ready`, then tail. Handle a partial last line (buffer until `\n`)
+  and truncation (reopen if the file got smaller). Send a keepalive `: ping` every 15s.
+
+## State machine (app.js)
+Per session: `inflight` (count), `lastTs`, `state`.
+| Trigger | Effect |
+|---|---|
+| any event for an unknown session | spawn the mascot → `arriving` (2s) → the state the event implies |
+| SessionStart | spawn → `arriving` → `idle` |
+| UserPromptSubmit | `thinking` |
+| PreToolUse | inflight++, `working`, data-tool = this tool |
+| PostToolUse / PostToolUseFailure | inflight-- (min 0). If 0 → `thinking`. Failure → data-fail for 2s |
+| Notification | `asking` (needs you: a permission prompt or a question) |
+| Stop | inflight = 0 → `waiting` (done, your turn) |
+| SubagentStop | no state change (the parent keeps going). A tiny "✓" puff is optional |
+| SessionEnd | `leaving` (2s) → removed |
+| `working` with no event for 5 min | inflight = 0 → `thinking` (a lost PostToolUse) |
+| no event for 10 min | `sleeping` |
+| sleeping for > 2h | removed without animation (dead session) |
+Timers derive from event `ts`, not wall-clock arrival. Replayed events (before `ready`) are applied silently:
+no arriving or leaving animations, no fail flashes, no bubbles. Mascots just appear in their current state.
+
+## Mascot DOM contract (coder renders it, designer styles it)
+```html
+<div id="playfield">            <!-- background is web/playfield.svg -->
+  <div class="mascot" data-role="coder" data-slot="1" data-state="working" data-tool="edit" data-session="abc123">
+    <div class="body"><!-- inline contents of web/mascots/coder.svg --></div>
+    <div class="bubble">editing app.js</div>
+    <div class="label">coder</div>
+  </div>
+</div>
+```
+- `data-role`: coder | reviewer | designer | joker | guest
+- `data-state`: arriving | thinking | working | asking | waiting | idle | sleeping | leaving
+- `data-tool` (only while working, lowercase): read | edit | bash | web | agent | other
+- `data-fail="1"` for 2s after a failure
+- `data-slot`: 1, 2, … for duplicate roles. Guests are numbered on the visitor bench.
+- SVGs are inlined, so the designer can animate inner parts by class (`.eyes`, `.arm`, `.prop-read`, `.prop-edit`, …).
+- Layout: the designer sets `--home-x/--home-y` per `data-role` (+ an offset per `data-slot`) in CSS. 16:9 playfield, scales to fit.
+- `asking` must be the most noticeable state, since it's the one the user needs to act on. Everything else stays calm.
+- Respect `prefers-reduced-motion` and `prefers-color-scheme`.
+
+## Joker
+The joker rarely calls tools. app.js shows a random line from `web/quips.json` (keys: idle, edit, read, fail, finish,
+join, quiet) in the joker's bubble every ~45s, plus reactions to other mascots' events. This only happens when a joker session exists.
+
+## Later (not v1)
+User-level install across folders, timeline lanes, file map, stats panel, filters, log rotation.

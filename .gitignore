@@ -1,0 +1,5 @@
+# runtime data (paths/commands from live sessions)
+agentviz/events.jsonl
+agentviz/roles/
+__pycache__/
+*.pyc

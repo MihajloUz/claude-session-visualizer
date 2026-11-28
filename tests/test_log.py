@@ -1,0 +1,324 @@
+"""Tests for agentviz/log.py (spec v2). Run: python3 -m unittest discover -s tests"""
+import json
+import os
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LOG_PY = os.path.join(ROOT, "agentviz", "log.py")
+CWD = "/home/mihas/claude-code-visualizer"
+
+
+def run_hook(stdin, log_path):
+    if isinstance(stdin, str):
+        stdin = stdin.encode()
+    env = dict(os.environ, AGENTVIZ_LOG=log_path)
+    return subprocess.run([sys.executable, "-S", LOG_PY], input=stdin,
+                          capture_output=True, env=env, timeout=10)
+
+
+def hook(event, session="abc123", **extra):
+    d = {"session_id": session, "hook_event_name": event, "cwd": CWD,
+         "transcript_path": "/secret/transcript.jsonl", "permission_mode": "default"}
+    d.update(extra)
+    return json.dumps(d)
+
+
+def pre(tool, session="abc123", **inp):
+    return hook("PreToolUse", session=session, tool_name=tool, tool_input=inp)
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.log = os.path.join(self.tmp.name, "events.jsonl")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_ok(self, stdin, log=None):
+        r = run_hook(stdin, log or self.log)
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stdout, b"")
+        self.assertEqual(r.stderr, b"")
+        return r
+
+    def lines(self):
+        if not os.path.exists(self.log):
+            return []
+        with open(self.log, "rb") as f:
+            return [json.loads(l) for l in f.read().splitlines()]
+
+    def one(self, stdin):
+        self.reset()
+        self.run_ok(stdin)
+        ls = self.lines()
+        self.assertEqual(len(ls), 1)
+        return ls[0]
+
+    def reset(self):
+        if os.path.exists(self.log):
+            os.remove(self.log)
+
+    def target(self, stdin):
+        return self.one(stdin).get("target")
+
+
+class Events(Base):
+    def assertBase(self, l, event):
+        self.assertEqual(l["session"], "abc123")
+        self.assertEqual(l["event"], event)
+        self.assertEqual(l["cwd"], CWD)
+        self.assertRegex(l["ts"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$")
+        self.assertNotIn("transcript", json.dumps(l))
+
+    def test_simple_events(self):
+        for ev in ("SessionStart", "SessionEnd", "Stop", "SubagentStop", "Notification"):
+            with self.subTest(ev=ev):
+                l = self.one(hook(ev, message="SECRET note", source="startup"))
+                self.assertBase(l, ev)
+                self.assertNotIn("tool", l)
+                self.assertNotIn("SECRET", json.dumps(l))
+
+    def test_user_prompt_not_logged(self):
+        l = self.one(hook("UserPromptSubmit", prompt="my password is hunter2"))
+        self.assertBase(l, "UserPromptSubmit")
+        self.assertNotIn("hunter2", json.dumps(l))
+
+    def test_pre_and_post(self):
+        for ev in ("PreToolUse", "PostToolUse"):
+            with self.subTest(ev=ev):
+                l = self.one(hook(ev, tool_name="Edit",
+                                  tool_input={"file_path": CWD + "/web/app.js",
+                                              "old_string": "SECRET_OLD", "new_string": "SECRET_NEW"},
+                                  tool_response={"filePath": "x", "content": "SECRET"}))
+                self.assertBase(l, ev)
+                self.assertEqual((l["tool"], l["tool_name"], l["target"]), ("edit", "Edit", "web/app.js"))
+                self.assertNotIn("ok", l)
+                self.assertNotIn("SECRET", json.dumps(l))
+
+    def test_post_tool_use_failure(self):
+        l = self.one(hook("PostToolUseFailure", tool_name="Bash",
+                          tool_input={"command": "false"}, error="SECRET boom"))
+        self.assertBase(l, "PostToolUseFailure")
+        self.assertIs(l["ok"], False)
+        self.assertEqual(l["target"], "false")
+        self.assertNotIn("SECRET", json.dumps(l))
+
+    def test_unknown_event_dropped(self):
+        self.run_ok(hook("SomethingNew"))
+        self.assertEqual(self.lines(), [])
+
+    def test_appends(self):
+        self.run_ok(hook("SessionStart"))
+        self.run_ok(hook("Stop"))
+        self.assertEqual([l["event"] for l in self.lines()], ["SessionStart", "Stop"])
+
+    def test_line_capped_1kb(self):
+        self.run_ok(hook("Stop", session="s" * 5000).replace(CWD, "/" + "d" * 5000))
+        with open(self.log, "rb") as f:
+            raw = f.read()
+        self.assertLessEqual(len(raw), 1024)
+        self.assertTrue(raw.endswith(b"\n"))
+        json.loads(raw)
+
+
+class ToolMapping(Base):
+    def test_normalized_tool(self):
+        cases = {"Read": "read", "Grep": "read", "Glob": "read", "Edit": "edit",
+                 "Write": "edit", "NotebookEdit": "edit", "MultiEdit": "edit", "Bash": "bash",
+                 "BashOutput": "bash", "WebFetch": "web", "WebSearch": "web", "Agent": "agent",
+                 "Task": "agent", "TodoWrite": "other", "Skill": "other", "mcp__x__y": "other"}
+        for name, kind in cases.items():
+            with self.subTest(name=name):
+                l = self.one(hook("PreToolUse", tool_name=name, tool_input={}))
+                self.assertEqual((l["tool"], l["tool_name"]), (kind, name))
+
+    def test_file_targets(self):
+        self.assertEqual(self.target(pre("Read", file_path=CWD + "/a/b.py")), "a/b.py")
+        self.assertEqual(self.target(pre("Read", file_path="/etc/hosts")), "/etc/hosts")
+        self.assertEqual(self.target(pre("NotebookEdit", notebook_path=CWD + "/n.ipynb",
+                                         new_source="SECRET")), "n.ipynb")
+        self.assertEqual(self.target(pre("Write", file_path=CWD + "/x", content="SECRET")), "x")
+
+    def test_rel_with_root_cwd(self):
+        l = self.one(json.dumps({"session_id": "s", "hook_event_name": "PreToolUse", "cwd": "/",
+                                 "tool_name": "Read", "tool_input": {"file_path": "/etc/hosts"}}))
+        self.assertEqual(l["target"], "/etc/hosts")
+
+    def test_grep_glob_pattern(self):
+        self.assertEqual(self.target(pre("Grep", pattern="foo", path=CWD + "/web")), "foo")
+        self.assertEqual(self.target(pre("Glob", pattern="**/*.py")), "**/*.py")
+
+    def test_agent_web(self):
+        self.assertEqual(self.target(pre("Agent", description="Find hooks", prompt="SECRET")),
+                         "Find hooks")
+        self.assertEqual(self.target(pre("Task", description="x" * 200)), "x" * 80)
+        self.assertEqual(self.target(pre("WebSearch", query="sse python")), "sse python")
+
+    def test_other_has_no_target(self):
+        self.assertIsNone(self.target(pre("mcp__x__y", secret="SECRET")))
+        self.assertIsNone(self.target(pre("TodoWrite", todos=[{"content": "SECRET"}])))
+
+
+class WebFetchHost(Base):
+    def test_host_only(self):
+        cases = {"https://x.com/cb?token=SECRET": "x.com",
+                 "https://user:SECRET@example.org:8443/p#SECRET": "example.org:8443",
+                 "http://localhost:8765": "localhost:8765",
+                 "example.com/SECRET": "example.com",
+                 "https://h.io?SECRET=1": "h.io"}
+        for url, want in cases.items():
+            with self.subTest(url=url):
+                t = self.target(pre("WebFetch", url=url, prompt="SECRET"))
+                self.assertEqual(t, want)
+
+
+class BashTarget(Base):
+    def bt(self, cmd):
+        return self.target(pre("Bash", command=cmd, description="SECRET"))
+
+    def test_argv0_only(self):
+        cases = {
+            'curl -H "Authorization: Bearer sk-ant-SECRET123" https://api': "curl",
+            "pytest -x tests/SECRET": "pytest",
+            "/usr/bin/ls -la SECRET": "ls",
+            "git commit -m 'SECRET message'": "git commit",
+            "git -C repo status": "git status",
+            "git -c http.extraHeader=SECRET push": "git push",
+            "npm run build": "npm run",
+            "python3 agentviz/server.py --port 1": "python3 server.py",
+            "python3 -m pytest SECRET": "python3 pytest",
+            "make": "make",
+            "docker run --env TOKEN=SECRET img": "docker run",
+            "FOO=SECRET BAR=x pytest": "pytest",
+            "sudo -u root rm -rf SECRET": "rm",
+            "env TOKEN=SECRET node app.js": "node app.js",
+            "cd SECRETDIR && npm test": "npm test",
+            "cat SECRET | grep x": "cat",
+            "ls; rm SECRET": "ls",
+            "echo SECRET\nrm x": "echo",
+            "  ": None,
+            "$(echo SECRET)": None,
+            '"unterminated SECRET': None,
+        }
+        for cmd, want in cases.items():
+            with self.subTest(cmd=cmd):
+                l = self.one(pre("Bash", command=cmd))
+                self.assertEqual(l.get("target"), want)
+                self.assertNotIn("SECRET", json.dumps(l))
+
+
+class Roles(Base):
+    def roles_dir(self):
+        return os.path.join(self.tmp.name, "roles")
+
+    def test_claim_and_stamp(self):
+        self.run_ok(hook("SessionStart", session="s1"))
+        self.run_ok(pre("Bash", session="s1", command="echo agentviz-role=coder"))
+        self.run_ok(pre("Read", session="s1", file_path="x"))
+        self.run_ok(hook("Stop", session="s2"))
+        ls = self.lines()
+        self.assertNotIn("role", ls[0])
+        self.assertEqual(ls[1]["role"], "coder")
+        self.assertEqual(ls[2]["role"], "coder")
+        self.assertNotIn("role", ls[3])
+        with open(os.path.join(self.roles_dir(), "s1")) as f:
+            self.assertEqual(f.read().strip(), "coder")
+
+    def test_last_claim_wins(self):
+        self.run_ok(pre("Bash", command="echo agentviz-role=coder"))
+        self.run_ok(pre("Bash", command="  echo   agentviz-role=joker  "))
+        self.assertEqual(self.lines()[-1]["role"], "joker")
+
+    def test_spoofs_rejected(self):
+        for cmd in ("echo agentviz-role=Admin", "echo agentviz-role=admin",
+                    "cat x | grep agentviz-role=coder", "grep -rn agentviz-role= docs/",
+                    "echo agentviz-role=coder && rm x", "echo agentviz-role=coderX",
+                    "printf agentviz-role=coder"):
+            with self.subTest(cmd=cmd):
+                l = self.one(pre("Bash", command=cmd))
+                self.assertNotIn("role", l)
+        self.assertFalse(os.path.exists(self.roles_dir()) and os.listdir(self.roles_dir()))
+
+    def test_claim_only_from_bash(self):
+        self.assertNotIn("role", self.one(pre("Write", file_path="echo agentviz-role=coder")))
+
+    def test_session_id_sanitized(self):
+        self.run_ok(pre("Bash", session="../../evil", command="echo agentviz-role=coder"))
+        self.assertEqual(os.listdir(self.roles_dir()), ["evil"])
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "..", "evil")))
+
+    def test_corrupt_role_file_ignored(self):
+        os.makedirs(self.roles_dir())
+        with open(os.path.join(self.roles_dir(), "abc123"), "wb") as f:
+            f.write(b"\xffgarbage")
+        self.assertNotIn("role", self.one(hook("Stop")))
+
+    def test_parallel_claims_all_survive(self):
+        roles = ["coder", "reviewer", "designer", "joker"]
+        env = dict(os.environ, AGENTVIZ_LOG=self.log)
+        procs = []
+        for i in range(20):
+            p = subprocess.Popen([sys.executable, "-S", LOG_PY], stdin=subprocess.PIPE,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+            procs.append((p, pre("Bash", session=f"s{i}",
+                                 command=f"echo agentviz-role={roles[i % 4]}").encode()))
+        for p, data in procs:
+            p.communicate(data)
+        for i in range(20):
+            with open(os.path.join(self.roles_dir(), f"s{i}")) as f:
+                self.assertEqual(f.read().strip(), roles[i % 4])
+        self.assertEqual(len(self.lines()), 20)
+
+
+class Robustness(Base):
+    def assertNothing(self, stdin, log=None):
+        self.run_ok(stdin, log)
+        self.assertEqual(self.lines(), [])
+
+    def test_garbage_inputs(self):
+        for s in ("", "{not json", "[1,2,3]", "null", '"str"', "\x00\x01"):
+            with self.subTest(s=s):
+                self.assertNothing(s)
+
+    def test_weird_field_types(self):
+        self.run_ok(json.dumps({"session_id": 5, "hook_event_name": "PreToolUse",
+                                "tool_name": ["x"], "tool_input": "nope", "cwd": 7}))
+        for l in self.lines():
+            self.assertNotIn("tool", l)
+            self.assertNotIn("target", l)
+
+    def test_non_utf8_stdin(self):
+        raw = hook("Stop").encode().replace(b"visualizer", b"visu\xffalizer")
+        self.run_ok(raw)
+        self.assertEqual(self.lines()[0]["event"], "Stop")
+
+    def test_unwritable_log_path(self):
+        self.run_ok(hook("Stop"), "/nonexistent-dir/sub/events.jsonl")
+        self.run_ok(pre("Bash", command="echo agentviz-role=coder"),
+                    "/nonexistent-dir/sub/events.jsonl")
+
+    def test_log_path_is_directory(self):
+        self.run_ok(hook("Stop"), self.tmp.name)
+
+    def test_log_mode_0600(self):
+        self.run_ok(hook("Stop"))
+        self.assertEqual(os.stat(self.log).st_mode & 0o777, 0o600)
+
+    def test_fast(self):
+        data = hook("Stop").encode()
+        times = []
+        for _ in range(10):
+            t = time.perf_counter()
+            run_hook(data, self.log)
+            times.append(time.perf_counter() - t)
+        self.assertLess(statistics.median(times), 0.1)
+
+
+if __name__ == "__main__":
+    unittest.main()

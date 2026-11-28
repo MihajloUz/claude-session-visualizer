@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Playfield</title>
+<style>
+  /* Placeholder fallback only. web/style.css (designer) loads after this and overrides it. */
+  body { margin: 0; font: 14px/1.3 system-ui, sans-serif; background: #f4efe6; color: #2b2b2b; }
+  #status { position: fixed; top: 6px; right: 10px; font-size: 12px; opacity: .6; }
+  #playfield { display: flex; flex-wrap: wrap; gap: 24px; padding: 40px 16px; min-height: 100vh; box-sizing: border-box; align-content: flex-start; }
+  .mascot { width: 120px; text-align: center; transition: opacity 2s; }
+  .mascot .body { width: 64px; height: 64px; margin: 0 auto; }
+  .mascot .body:empty { background: #bbb; border-radius: 8px; }
+  .mascot .body svg { width: 100%; height: 100%; }
+  .mascot[data-state="working"] .body:empty { background: #7aa7d8; }
+  .mascot[data-state="waiting"] .body:empty { background: #e8c35a; }
+  .mascot[data-state="sleeping"] { opacity: .5; }
+  .mascot[data-state="arriving"], .mascot[data-state="leaving"] { opacity: .3; }
+  .mascot[data-fail="1"] .body { outline: 3px solid #d55; }
+  .mascot .bubble { min-height: 1.3em; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mascot .bubble:empty { visibility: hidden; }
+  .mascot .label { font-weight: 600; font-size: 12px; }
+</style>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="status">connecting…</div>
+<div id="playfield"></div>
+<script src="app.js"></script>
+</body>
+</html>
