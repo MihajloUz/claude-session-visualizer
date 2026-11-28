@@ -13,10 +13,13 @@ Last updated: 2026-11-28 ~23:25. If the coordinator session is gone, read this a
 - Spec v3.2 (docs/design.md): crab mascots, 11 roles + plain, chat feature
 - server.py (SSE, replay, ready marker), app.js v2 state machine, fake_events.py demo, cozy studio playfield + 5 v1 mascots (non-crab)
 
-## In progress, in order
-1. ~~log.py~~ PASSED f4913f4. ~~Hooks~~ INSTALLED 51939dd. Every session must run `echo agentviz-role=<role>` as a standalone command.
-   log.py is LIVE: develop changes in agentviz/log_next.py and swap only after the reviewer passes.
-2. **Designer: full pixel-art redo** matching docs/ref/clawd-reference.png (flat crab, square eyes, no mouth) + a pixel 320x180 scene + steps() animations.
-3. **Coder: chat feature v3.4** (log_next.py: say/to/pid/name, then app.js meetings), reviewed by 5d.
+## Current state (Claw'd Studio)
+- log.py chat v3.4 is LIVE (3a5d121). Project hooks are installed here (51939dd). Every session claims its role with a standalone `echo agentviz-role=<role>`.
+- Pixel crabs (13 incl. coordinator), pixel room, chat scuttle, and README + hero screenshot are all done and reviewed.
+- install.py PASSED (d30edd7 + faf0acc). The user chose PER-FOLDER installs only: `install.py --project [DIR]` writes settings.local.json.
+  Pending: a2 is fixing 2 non-blocking should-fixes (a bad registry entry aborts --uninstall --all; traceback on an unwritable dir).
+- Next: install into the folders the user names. Motion has not been eyeballed yet (headless can't film it), so ask the user for feedback.
+- log.py is live: stage changes in agentviz/log_next.py and swap after the reviewer passes.
+
 ## Demo
 `python3 agentviz/server.py & python3 tests/fake_events.py`, then open http://localhost:8765
