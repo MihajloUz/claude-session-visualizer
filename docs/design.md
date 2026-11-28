@@ -45,7 +45,7 @@ Subagent tool calls carry the parent's session_id, so they animate the parent ma
 ```
 - `event`: SessionStart, SessionEnd, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure (if available), Notification, Stop, SubagentStop
 - `tool` (normalized, lowercase): `read` (Read/Grep/Glob), `edit` (Edit/Write/NotebookEdit/MultiEdit), `bash` (Bash/BashOutput),
-  `web` (WebFetch/WebSearch), `agent` (Agent/Task). Everything else (mcp__*, TodoWrite, Skill, …) is `other`.
+  `web` (WebFetch/WebSearch), `agent` (Agent/Task), `chat` (SendMessage). Everything else (mcp__*, TodoWrite, Skill, …) is `other`.
 - `target`, max 80 chars:
   - Read/Edit/Write/NotebookEdit: file_path relative to cwd
   - Grep/Glob: the pattern
@@ -134,6 +134,25 @@ no arriving or leaving animations, no fail flashes, no bubbles. Mascots just app
 - Layout: the designer sets `--home-x/--home-y` per `data-role` (+ an offset per `data-slot`) in CSS. 16:9 playfield, scales to fit.
 - `asking` must be the most noticeable state, since it's the one the user needs to act on. Everything else stays calm.
 - Respect `prefers-reduced-motion` and `prefers-color-scheme`.
+
+## Agent-to-agent chat (v3.2)
+When one session messages another (the `SendMessage` tool), the two crabs meet in the middle of the room and "talk".
+- **log.py:** for `SendMessage`, `tool` = `chat`. Log `to` (the recipient address, normalized) and `say` = the message's `summary` field,
+  or else the first line of `message`, cut to 60 chars. This is the one deliberate exception to "no content". The text is
+  inter-agent chatter the user wants to see, and it still passes the same secret redaction as everything else (drop it entirely if it
+  matches a key/token/password pattern).
+- **Resolving the recipient:** addresses look like `uds:/run/user/<uid>/cc-socks/<pid>.sock` or a session name
+  (`claude-code-visualizer-5d`). log.py also logs `pid`: the Claude Code process it runs under (walk up /proc ppid from the hook).
+  app.js maps the `<pid>` in a socket address to a session. Name-based addresses: the coder investigates whether the name can be resolved
+  (e.g. the hook payload or the env exposes the session name). If it can't, an unresolved recipient means the sender just shows a
+  speech bubble at home, with no walking.
+- **app.js:** on a resolved chat, both crabs get `data-chat="talking"` (sender) / `"listening"` (recipient), and CSS vars
+  `--chat-x/--chat-y` set to points on either side of their midpoint, facing each other (`data-face="left|right"`). The sender's
+  bubble shows `say`. If the recipient sends something back within 20s, the roles swap at the same spot (a conversation). After 8s of
+  silence, `data-chat` is removed and both scuttle home. `state` (working etc.) keeps updating underneath. Silent during replay.
+- **Designer:** the walk is a sideways crab scuttle between home and the chat spot (transition on position), plus a talking pose
+  (claws gesturing, a mouth) and a listening pose (nodding, an occasional "!" or "?"). The chat bubble is visually distinct
+  from the status bubble (e.g. a comic speech bubble with a tail pointing at the speaker).
 
 ## Joker
 The joker rarely calls tools. app.js shows a random line from `web/quips.json` (keys: idle, edit, read, fail, finish,
