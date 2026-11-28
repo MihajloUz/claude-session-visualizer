@@ -1,0 +1,31 @@
+# compact tier: tester bench icon (a/b lights)
+@frame idle
+..............
+..ZZZ....y....
+..ZBZ.ee.y.nn.
+..ZnZ.ee.y.nn.
+..ZZZ.ee.y....
+ZZZZZZZZZZZZZZ
+ZZZZZZZZZZZZZZ
+.X..........X.
+.X..........X.
+@frame a
+..............
+..ZZZ....y....
+..ZBZ.ee.y.nn.
+..ZnZ.ee.y.nn.
+..ZZZ.ee.y....
+ZZZZZZZZZZZZZZ
+ZZZZZZZZZZZZZZ
+.X..........X.
+.X..........X.
+@frame b
+..............
+..ZZZ....y....
+..ZBZ.ee.y.ee.
+..ZnZ.ee.y.ee.
+..ZZZ.ee.y....
+ZZZZZZZZZZZZZZ
+ZZZZZZZZZZZZZZ
+.X..........X.
+.X..........X.

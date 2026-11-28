@@ -28,7 +28,21 @@
   "l": "lens",
   "s": "pink",
   "u": "screen",
-  "a": "needs_you"
+  "a": "needs_you",
+  "A": "wall",
+  "C": "wall_alt",
+  "H": "wall_rail",
+  "F": "floor",
+  "I": "floor_line",
+  "J": "wood_light",
+  "L": "wood_mid",
+  "X": "wood_dark",
+  "Z": "outline",
+  "S": "sky",
+  "U": "teal",
+  "z": "teal_light",
+  "o": "rug_red",
+  "d": "rug_cream"
  },
  "dark": {
   "body": "#D97757",
@@ -76,7 +90,21 @@
   "feed_web": "#c39bea",
   "feed_agent": "#7ad4d0",
   "feed_chat": "#f2a6c4",
-  "feed_other": "#9a97a8"
+  "feed_other": "#9a97a8",
+  "wall": "#2e2b4d",
+  "wall_alt": "#383461",
+  "wall_rail": "#4b4675",
+  "floor": "#41375c",
+  "floor_line": "#352c4d",
+  "wood_light": "#8c6552",
+  "wood_mid": "#6e4c3b",
+  "wood_dark": "#4a3226",
+  "outline": "#0f0c1c",
+  "sky": "#181f48",
+  "teal": "#3f7f86",
+  "teal_light": "#5aa0a3",
+  "rug_red": "#a85a6e",
+  "rug_cream": "#e2c9b8"
  },
  "light": {
   "body": "#D97757",
@@ -124,6 +152,20 @@
   "feed_web": "#7a50c0",
   "feed_agent": "#1f8a86",
   "feed_chat": "#c2587f",
-  "feed_other": "#7d7a8a"
+  "feed_other": "#7d7a8a",
+  "wall": "#f1dfc0",
+  "wall_alt": "#e6d0a4",
+  "wall_rail": "#c9a66b",
+  "floor": "#d7a56e",
+  "floor_line": "#c08a54",
+  "wood_light": "#c28e5b",
+  "wood_mid": "#9c6b43",
+  "wood_dark": "#6e4630",
+  "outline": "#3d2b1f",
+  "sky": "#bfe4ff",
+  "teal": "#5aa6a0",
+  "teal_light": "#7cc3bb",
+  "rug_red": "#e0505a",
+  "rug_cream": "#fff0dc"
  }
 }

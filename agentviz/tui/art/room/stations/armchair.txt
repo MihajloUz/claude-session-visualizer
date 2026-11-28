@@ -1,0 +1,22 @@
+# reviewer: armchair
+@frame idle
+...ZZZZZZZZZZZZZZZZZZ...
+...ZUUUUUUUUUUUUUUUUZ...
+...ZUzzzzzzzzzzzzzzUZ...
+...ZUzzzzzzzzzzzzzzUZ...
+...ZUzzzzzzzzzzzzzzUZ...
+...ZUzzzzzzzzzzzzzzUZ...
+ZZZZZZzzzzzzzzzzzzZZZZZZ
+ZUUUUZzzzzzzzzzzzzZUUUUZ
+ZUUUUZzzzzzzzzzzzzZUUUUZ
+ZUUUUZzzzzzzzzzzzzZUUUUZ
+ZUUUUZZZZZZZZZZZZZZUUUUZ
+ZUUUUZzzzzzzzzzzzzZUUUUZ
+ZUUUUZzzzzzzzzzzzzZUUUUZ
+ZUUUUZzzzzzzzzzzzzZUUUUZ
+ZUUUUZzzzzzzzzzzzzZUUUUZ
+ZUUUUZZZZZZZZZZZZZZUUUUZ
+ZUUUUZ............ZUUUUZ
+ZZZZZZ............ZZZZZZ
+.XX..................XX.
+.XX..................XX.

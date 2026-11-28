@@ -1,0 +1,7 @@
+# compact tier: joker rug icon
+@frame idle
+.oooooooooooooooo.
+ooddddddddddddddoo
+ooyyyyyyyyyyyyyyoo
+ooddddddddddddddoo
+.oooooooooooooooo.

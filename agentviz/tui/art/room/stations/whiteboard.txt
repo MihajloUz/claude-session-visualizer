@@ -1,0 +1,28 @@
+# planner: whiteboard with a roadmap
+@frame idle
+XXXXXXXXXXXXXXXXXXXXXXXXXX
+XwwwwwwwwwwwwwwwwwwwwwwwwX
+XwwwwwwwwwwwwwwwwwwwwwwwwX
+XwwwwwwwwwwwwwwwwwwwwwwwwX
+XwwwbbbbbbbwwwwbbbbbbbwwwX
+XwwwbbbbbbbwwwwbbbbbbbwwwX
+XwwwbbbbbbbeeeebbbbbbbwwwX
+XwwwbbbbbbbwwwwbbbbbbbwwwX
+XwwwwwwbwwwwwwwwwwwwwwwwwX
+XwwwwwwbwwwwwwwwwwwwwwwwwX
+XwwwwwwbwwwwwwwwwwwwwwwwwX
+XwwwwwwbwwwwwwwwwwwwwwwwwX
+XwwwwwwbwwwwwwwwwwwwwwwwwX
+XwwwwwwbwwwwwwwwwwwwwwwwwX
+XwwwwwwbbbbbbbbbbbbwwwwwwX
+XwwwwwwwwwwwwwwwwwbwwwwwwX
+XwwwwwwwwwwwwwwwwwbwwwwwwX
+XwwwnnnnnnnwwwwnnnnnnnwwwX
+XwwwnnnnnnnwwwwnnnnnnnwwwX
+XwwwwwwwwwwwwwwwwwwwwwwwwX
+XXXXeeeXXbbbXXXXXXXXXXXXXX
+ZZZZZZZZZZZZZZZZZZZZZZZZZZ
+ZLLLLLLLLLLLLLLLLLLLLLLLLZ
+ZZZZZZZZZZZZZZZZZZZZZZZZZZ
+....XX..............XX....
+....XX..............XX....

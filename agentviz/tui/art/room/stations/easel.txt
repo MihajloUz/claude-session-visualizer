@@ -1,0 +1,34 @@
+# designer: easel with a painting
+@frame idle
+.ZZZZZZZZZZZZZZZZZZZZZZ.
+.ZwwwwwwwwwwwwwwwwwwwwZ.
+.ZwSSSSSSSSSSSSSSSSSSwZ.
+.ZwSSSSSSSSSSSSSSSSSSwZ.
+.ZwSSSSSSSSSSSSyyyySSwZ.
+.ZwSSSSSSSSSSSSyyyySSwZ.
+.ZwSSSSSSSSSSSSyyyySSwZ.
+.ZwSSSSSSSSSSSSyyyySSwZ.
+.ZwSSSSSSSSSSSSSSSSSSwZ.
+.ZwSSSSSSSSSSSSSSSSSSwZ.
+.ZwSSSSSeeSSSSSSSSSSSwZ.
+.ZwSSSSSeeSSSSsssSSSSwZ.
+.ZwSSSUUeeUUUUsssSSSSwZ.
+.ZwSSSUUeeUUUUsssSSSSwZ.
+.ZwnnnnnnnnnnnnnnnnnnwZ.
+.ZwnnnnnnnnnnnnnnnnnnwZ.
+.ZwnnnnnnnnnnnnnnnnnnwZ.
+.ZwnnnnnnnnnnnnnnnnnnwZ.
+.ZwnnnnnnnnnnnnnnnnnnwZ.
+.ZwnnnnnnnnnnnnnnnnnnwZ.
+.ZwnnnnnnnnnnnnnnnnnnwZ.
+.ZwnnnnnnnnnnnnnnnnnnwZ.
+.ZwwwwwwwwwwwwwwwwwwwwZ.
+.ZwwwwwwwwwwwwwwwwwwwwZ.
+.ZeeZyyZZZZZZZZZZZZZZZZ.
+ZZZZZZZZZZZZZZZZZZZZZZZZ
+ZZZZZZZZZZZZZZZZZZZZZZZZ
+....XX.....XX.....XX....
+....XX.....XX.....XX....
+....XX.....XX.....XX....
+....XX.....XX.....XX....
+....XX.....XX.....XX....

@@ -1,0 +1,6 @@
+# compact tier: coordinator rug icon
+@frame idle
+.UUUUUUUUUU.
+UUzzzzzzzzUU
+UUzzzzzzzzUU
+.UUUUUUUUUU.

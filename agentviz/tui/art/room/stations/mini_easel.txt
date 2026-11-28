@@ -1,0 +1,17 @@
+# compact tier: designer easel icon
+@frame idle
+ZZZZZZZZZZ
+ZwwwwwwwwZ
+ZwSSSSSSwZ
+ZwSSSSyywZ
+ZwSSSSyywZ
+ZwSSSSSSwZ
+ZwnnnnnnwZ
+ZwnnnnnnwZ
+ZwnnnnnnwZ
+ZwwwwwwwwZ
+ZZZZZZZZZZ
+..X....X..
+..X....X..
+..X....X..
+..X....X..

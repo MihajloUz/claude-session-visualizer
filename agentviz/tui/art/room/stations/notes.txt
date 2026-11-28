@@ -1,0 +1,9 @@
+# decoration: sticky notes (wall)
+@frame idle
+........ssssss..........
+yyyyyy..ssssss...SSSSSS.
+yyyyyy..sGGGGs...SSSSSS.
+yGGGGy..ssssss...SSSSSS.
+yyyyyy..ssssss...SSSSSS.
+yyyyyy..ssssss...SSSSSS.
+yyyyyy...........SSSSSS.

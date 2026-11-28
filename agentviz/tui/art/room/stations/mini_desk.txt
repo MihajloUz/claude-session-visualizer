@@ -1,0 +1,40 @@
+# compact tier: coder monitor/desk icon (a/b cursor)
+@frame idle
+.ZZZZZZZZZZZ..
+.ZuuuuuuuuuZ..
+.ZunnnuuuuuZ..
+.ZuuuuuuuuuZ..
+.ZubbbbbnnuZ..
+.ZuuuuuuuuuZ..
+.ZDDDDDDDDDZ..
+.ZZZZZZZZZZZ..
+ZZZZZZZZZZZZZZ
+ZZZZZZZZZZZZZZ
+.LLLLLLLLLLLL.
+.LLLLLLLLLLLL.
+@frame a
+.ZZZZZZZZZZZ..
+.ZuuuuuuuuuZ..
+.ZunnnuuuuuZ..
+.ZuuuuuuuuuZ..
+.ZubbbbbnnuZ..
+.ZuuuuuuuuuZ..
+.ZDDDDDDDDDZ..
+.ZZZZZZZZZZZ..
+ZZZZZZZZZZZZZZ
+ZZZZZZZZZZZZZZ
+.LLLLLLLLLLLL.
+.LLLLLLLLLLLL.
+@frame b
+.ZZZZZZZZZZZ..
+.ZuuuuuuuuuZ..
+.ZunnnuuuuuZ..
+.ZuuuuuuuuuZ..
+.ZubbbbbuuuZ..
+.ZuuuuuuuuuZ..
+.ZDDDDDDDDDZ..
+.ZZZZZZZZZZZ..
+ZZZZZZZZZZZZZZ
+ZZZZZZZZZZZZZZ
+.LLLLLLLLLLLL.
+.LLLLLLLLLLLL.

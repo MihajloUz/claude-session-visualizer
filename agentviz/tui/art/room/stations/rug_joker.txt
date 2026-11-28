@@ -1,0 +1,11 @@
+# joker: rug
+@frame idle
+..oooooooooooooooooooooooooooo..
+oooooooooooooooooooooooooooooooo
+oooddddppddddddddddddddppddddooo
+oooddddppddddddddddddddppddddooo
+oooyyyyppyyyyyyyyyyyyyyppyyyyooo
+oooddddppddddddddddddddppddddooo
+oooddddppddddddddddddddppddddooo
+oooooooooooooooooooooooooooooooo
+..oooooooooooooooooooooooooooo..

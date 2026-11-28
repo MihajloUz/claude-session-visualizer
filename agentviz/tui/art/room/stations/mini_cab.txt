@@ -1,0 +1,31 @@
+# compact tier: devops cabinet icon (a/b LEDs)
+@frame idle
+ZZZZZZZZZZZZ
+ZGGGGGGGGGGZ
+ZGnGGGGGGGGZ
+ZuuuuuuuuuuZ
+ZGGGGGGGGGGZ
+ZGyGGGGGGGGZ
+ZuuuuuuuuuuZ
+ZuuuuuuuuuuZ
+ZZZZZZZZZZZZ
+@frame a
+ZZZZZZZZZZZZ
+ZGGGGGGGGGGZ
+ZGnGGGGGGGGZ
+ZuuuuuuuuuuZ
+ZGGGGGGGGGGZ
+ZGyGGGGGGGGZ
+ZuuuuuuuuuuZ
+ZuuuuuuuuuuZ
+ZZZZZZZZZZZZ
+@frame b
+ZZZZZZZZZZZZ
+ZGGGGGGGGGGZ
+ZGyGGGGGGGGZ
+ZuuuuuuuuuuZ
+ZGGGGGGGGGGZ
+ZGnGGGGGGGGZ
+ZuuuuuuuuuuZ
+ZuuuuuuuuuuZ
+ZZZZZZZZZZZZ

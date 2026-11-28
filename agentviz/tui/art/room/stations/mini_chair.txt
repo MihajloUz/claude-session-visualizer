@@ -1,0 +1,12 @@
+# compact tier: reviewer armchair icon
+@frame idle
+..ZZZZZZZZ..
+..ZzzzzzzZ..
+..ZzzzzzzZ..
+ZZZzzzzzzZZZ
+ZUZzzzzzzZUZ
+ZUZZZZZZZZUZ
+ZUZZzzzzZZUZ
+ZUZZzzzzZZUZ
+ZZZZZZZZZZZZ
+............

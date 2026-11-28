@@ -1,0 +1,554 @@
+{
+ "_comment": "x/y are percent of the room area; stations anchor bottom-centre at native pixel size (no scaling); homes = crab feet. A tier overrides the top level (base, horizon, stations, homes, bench, slots, door) when cols >= min_cols; pick the largest that fits.",
+ "base": [
+  192,
+  108
+ ],
+ "wall_tile": "room/tiles/wall.txt",
+ "floor_tile": "room/tiles/floor.txt",
+ "wainscot_tile": "room/tiles/wainscot.txt",
+ "baseboard_tile": "room/tiles/baseboard.txt",
+ "horizon": 58,
+ "stations": [
+  {
+   "sprite": "room/stations/lights.txt",
+   "x": 12,
+   "y": 7,
+   "z": 0
+  },
+  {
+   "sprite": "room/stations/lights.txt",
+   "x": 37,
+   "y": 7,
+   "z": 0
+  },
+  {
+   "sprite": "room/stations/lights.txt",
+   "x": 62,
+   "y": 7,
+   "z": 0
+  },
+  {
+   "sprite": "room/stations/lights.txt",
+   "x": 87,
+   "y": 7,
+   "z": 0
+  },
+  {
+   "sprite": "room/stations/lights.txt",
+   "x": 100,
+   "y": 7,
+   "z": 0
+  },
+  {
+   "sprite": "room/stations/window.txt",
+   "x": 55,
+   "y": 38,
+   "z": 0
+  },
+  {
+   "sprite": "room/stations/notes.txt",
+   "x": 10,
+   "y": 36,
+   "z": 0
+  },
+  {
+   "sprite": "room/stations/picture.txt",
+   "x": 25,
+   "y": 33,
+   "z": 0
+  },
+  {
+   "sprite": "room/stations/picture.txt",
+   "x": 70,
+   "y": 31,
+   "z": 0
+  },
+  {
+   "sprite": "room/stations/desk.txt",
+   "x": 10,
+   "y": 70,
+   "z": 1
+  },
+  {
+   "sprite": "room/stations/whiteboard.txt",
+   "x": 25,
+   "y": 68,
+   "z": 1
+  },
+  {
+   "sprite": "room/stations/bookshelf.txt",
+   "x": 40,
+   "y": 70,
+   "z": 1
+  },
+  {
+   "sprite": "room/stations/armchair.txt",
+   "x": 55,
+   "y": 71,
+   "z": 1
+  },
+  {
+   "sprite": "room/stations/lectern.txt",
+   "x": 70,
+   "y": 71,
+   "z": 1
+  },
+  {
+   "sprite": "room/stations/easel.txt",
+   "x": 85,
+   "y": 71,
+   "z": 1
+  },
+  {
+   "sprite": "room/stations/door.txt",
+   "x": 95,
+   "y": 68,
+   "z": 1
+  },
+  {
+   "sprite": "room/stations/rug_hub.txt",
+   "x": 54,
+   "y": 84,
+   "z": 0
+  },
+  {
+   "sprite": "room/stations/rug_joker.txt",
+   "x": 62,
+   "y": 98,
+   "z": 0
+  },
+  {
+   "sprite": "room/stations/lab_bench.txt",
+   "x": 17,
+   "y": 97,
+   "z": 2
+  },
+  {
+   "sprite": "room/stations/bug_corner.txt",
+   "x": 32,
+   "y": 98,
+   "z": 2
+  },
+  {
+   "sprite": "room/stations/server_cabinet.txt",
+   "x": 47,
+   "y": 98,
+   "z": 2
+  },
+  {
+   "sprite": "room/stations/bench.txt",
+   "x": 79,
+   "y": 98,
+   "z": 2
+  },
+  {
+   "sprite": "room/stations/plant.txt",
+   "x": 91,
+   "y": 97,
+   "z": 2
+  }
+ ],
+ "homes": {
+  "coder": [
+   10,
+   73
+  ],
+  "planner": [
+   25,
+   73
+  ],
+  "researcher": [
+   40,
+   73
+  ],
+  "reviewer": [
+   55,
+   73
+  ],
+  "docs": [
+   70,
+   73
+  ],
+  "designer": [
+   85,
+   73
+  ],
+  "tester": [
+   17,
+   96
+  ],
+  "debugger": [
+   32,
+   96
+  ],
+  "devops": [
+   47,
+   96
+  ],
+  "joker": [
+   62,
+   96
+  ],
+  "plain": [
+   77,
+   96
+  ],
+  "security": [
+   94,
+   86
+  ],
+  "coordinator": [
+   54,
+   83
+  ]
+ },
+ "bench": {
+  "dx": 7
+ },
+ "slots": {
+  "dx": 6,
+  "dy": 2
+ },
+ "door": [
+  95,
+  70
+ ],
+ "tiers": [
+  {
+   "min_cols": 60,
+   "base": [
+    100,
+    60
+   ],
+   "horizon": 46,
+   "stations": [
+    {
+     "sprite": "room/stations/mini_door.txt",
+     "x": 96,
+     "y": 44,
+     "z": 0
+    },
+    {
+     "sprite": "room/stations/mini_desk.txt",
+     "x": 10,
+     "y": 52,
+     "z": 1
+    },
+    {
+     "sprite": "room/stations/mini_board.txt",
+     "x": 30,
+     "y": 52,
+     "z": 1
+    },
+    {
+     "sprite": "room/stations/mini_shelf.txt",
+     "x": 50,
+     "y": 52,
+     "z": 1
+    },
+    {
+     "sprite": "room/stations/mini_chair.txt",
+     "x": 70,
+     "y": 52,
+     "z": 1
+    },
+    {
+     "sprite": "room/stations/mini_lectern.txt",
+     "x": 90,
+     "y": 52,
+     "z": 1
+    },
+    {
+     "sprite": "room/stations/mini_easel.txt",
+     "x": 15,
+     "y": 74,
+     "z": 1
+    },
+    {
+     "sprite": "room/stations/mini_lab.txt",
+     "x": 35,
+     "y": 74,
+     "z": 1
+    },
+    {
+     "sprite": "room/stations/mini_bug.txt",
+     "x": 55,
+     "y": 74,
+     "z": 1
+    },
+    {
+     "sprite": "room/stations/mini_cab.txt",
+     "x": 75,
+     "y": 74,
+     "z": 1
+    },
+    {
+     "sprite": "room/stations/mini_rug.txt",
+     "x": 18,
+     "y": 99,
+     "z": 0
+    },
+    {
+     "sprite": "room/stations/mini_hub.txt",
+     "x": 40,
+     "y": 99,
+     "z": 0
+    },
+    {
+     "sprite": "room/stations/mini_bench.txt",
+     "x": 68,
+     "y": 99,
+     "z": 0
+    }
+   ],
+   "homes": {
+    "coder": [
+     10,
+     56
+    ],
+    "planner": [
+     30,
+     56
+    ],
+    "researcher": [
+     50,
+     56
+    ],
+    "reviewer": [
+     70,
+     56
+    ],
+    "docs": [
+     90,
+     56
+    ],
+    "designer": [
+     15,
+     78
+    ],
+    "tester": [
+     35,
+     78
+    ],
+    "debugger": [
+     55,
+     78
+    ],
+    "devops": [
+     75,
+     78
+    ],
+    "security": [
+     94,
+     70
+    ],
+    "joker": [
+     18,
+     97
+    ],
+    "coordinator": [
+     40,
+     97
+    ],
+    "plain": [
+     68,
+     97
+    ]
+   },
+   "bench": {
+    "dx": 12
+   },
+   "slots": {
+    "dx": 5,
+    "dy": 3
+   },
+   "door": [
+    96,
+    50
+   ]
+  },
+  {
+   "min_cols": 170
+  },
+  {
+   "min_cols": 230,
+   "stations": [
+    {
+     "sprite": "room/stations/lights.txt",
+     "x": 12,
+     "y": 7,
+     "z": 0
+    },
+    {
+     "sprite": "room/stations/lights.txt",
+     "x": 37,
+     "y": 7,
+     "z": 0
+    },
+    {
+     "sprite": "room/stations/lights.txt",
+     "x": 62,
+     "y": 7,
+     "z": 0
+    },
+    {
+     "sprite": "room/stations/lights.txt",
+     "x": 87,
+     "y": 7,
+     "z": 0
+    },
+    {
+     "sprite": "room/stations/lights.txt",
+     "x": 100,
+     "y": 7,
+     "z": 0
+    },
+    {
+     "sprite": "room/stations/window.txt",
+     "x": 55,
+     "y": 38,
+     "z": 0
+    },
+    {
+     "sprite": "room/stations/notes.txt",
+     "x": 10,
+     "y": 36,
+     "z": 0
+    },
+    {
+     "sprite": "room/stations/picture.txt",
+     "x": 25,
+     "y": 33,
+     "z": 0
+    },
+    {
+     "sprite": "room/stations/picture.txt",
+     "x": 70,
+     "y": 31,
+     "z": 0
+    },
+    {
+     "sprite": "room/stations/desk.txt",
+     "x": 10,
+     "y": 70,
+     "z": 1
+    },
+    {
+     "sprite": "room/stations/whiteboard.txt",
+     "x": 25,
+     "y": 68,
+     "z": 1
+    },
+    {
+     "sprite": "room/stations/bookshelf.txt",
+     "x": 40,
+     "y": 70,
+     "z": 1
+    },
+    {
+     "sprite": "room/stations/armchair.txt",
+     "x": 55,
+     "y": 71,
+     "z": 1
+    },
+    {
+     "sprite": "room/stations/lectern.txt",
+     "x": 70,
+     "y": 71,
+     "z": 1
+    },
+    {
+     "sprite": "room/stations/easel.txt",
+     "x": 85,
+     "y": 71,
+     "z": 1
+    },
+    {
+     "sprite": "room/stations/door.txt",
+     "x": 95,
+     "y": 68,
+     "z": 1
+    },
+    {
+     "sprite": "room/stations/rug_hub.txt",
+     "x": 54,
+     "y": 84,
+     "z": 0
+    },
+    {
+     "sprite": "room/stations/rug_joker.txt",
+     "x": 62,
+     "y": 98,
+     "z": 0
+    },
+    {
+     "sprite": "room/stations/lab_bench.txt",
+     "x": 17,
+     "y": 97,
+     "z": 2
+    },
+    {
+     "sprite": "room/stations/bug_corner.txt",
+     "x": 32,
+     "y": 98,
+     "z": 2
+    },
+    {
+     "sprite": "room/stations/server_cabinet.txt",
+     "x": 47,
+     "y": 98,
+     "z": 2
+    },
+    {
+     "sprite": "room/stations/bench.txt",
+     "x": 79,
+     "y": 98,
+     "z": 2
+    },
+    {
+     "sprite": "room/stations/plant.txt",
+     "x": 91,
+     "y": 97,
+     "z": 2
+    },
+    {
+     "sprite": "room/stations/plant.txt",
+     "x": 3,
+     "y": 97,
+     "z": 2
+    },
+    {
+     "sprite": "room/stations/plant.txt",
+     "x": 98,
+     "y": 97,
+     "z": 2
+    },
+    {
+     "sprite": "room/stations/notes.txt",
+     "x": 40,
+     "y": 38,
+     "z": 0
+    },
+    {
+     "sprite": "room/stations/notes.txt",
+     "x": 83,
+     "y": 40,
+     "z": 0
+    },
+    {
+     "sprite": "room/stations/lights.txt",
+     "x": 25,
+     "y": 12,
+     "z": 0
+    },
+    {
+     "sprite": "room/stations/lights.txt",
+     "x": 75,
+     "y": 12,
+     "z": 0
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+# compact tier: planner whiteboard icon
+@frame idle
+XXXXXXXXXXXX
+XwwwwwwwwwwX
+XwbbbwwbbbwX
+XwbbbwwbbbwX
+XwwwwwwwwwwX
+XwwwwwwwwwwX
+XwnnnwwnnnwX
+XwnnnwwnnnwX
+XwwwwwwwwwwX
+XXXXXXXXXXXX
+.XX......XX.
+.XX......XX.

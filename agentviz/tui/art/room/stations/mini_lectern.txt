@@ -1,0 +1,31 @@
+# compact tier: docs lectern icon (a/b candle)
+@frame idle
+..wwww..y.
+..wwww..w.
+ZZZZZZZZwZ
+ZZZZZZZZZZ
+.ZZZZZZZZ.
+.ZLLLLLLZ.
+.ZLLLLLLZ.
+.ZLLLLLLZ.
+.ZZZZZZZZ.
+@frame a
+..wwww..y.
+..wwww..w.
+ZZZZZZZZwZ
+ZZZZZZZZZZ
+.ZZZZZZZZ.
+.ZLLLLLLZ.
+.ZLLLLLLZ.
+.ZLLLLLLZ.
+.ZZZZZZZZ.
+@frame b
+..wwww....
+..wwww..w.
+ZZZZZZZZwZ
+ZZZZZZZZZZ
+.ZZZZZZZZ.
+.ZLLLLLLZ.
+.ZLLLLLLZ.
+.ZLLLLLLZ.
+.ZZZZZZZZ.

@@ -1,0 +1,5 @@
+# baseboard at the horizon (16x2)
+@repeat x
+@frame idle
+LLLLLLLLLLLLLLLL
+XXXXXXXXXXXXXXXX
