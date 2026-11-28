@@ -131,6 +131,7 @@ no arriving or leaving animations, no fail flashes, no bubbles. Mascots just app
 - `data-tool` (only while working, lowercase): read | edit | bash | web | agent | other
 - `data-fail="1"` for 2s after a failure
 - `data-slot`: 1, 2, … for duplicate roles. Plain crabs are numbered on the visitor bench.
+- **SVG safety:** mascot SVGs are inlined via innerHTML, so they must have no `on*=` attributes, `<script>`, `<foreignObject>`, or external `href`/`xlink:href`. Internal `#id` refs are OK.
 - SVGs are inlined, so the designer can animate inner parts by class (`.eyes`, `.arm`, `.prop-read`, `.prop-edit`, …).
 - Layout: the designer sets `--home-x/--home-y` per `data-role` (+ an offset per `data-slot`) in CSS. 16:9 playfield, scales to fit.
 - `asking` must be the most noticeable state, since it's the one the user needs to act on. Everything else stays calm.
