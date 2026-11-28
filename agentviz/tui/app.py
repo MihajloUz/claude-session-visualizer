@@ -352,12 +352,21 @@ class App:
         def on_winch(*_):
             resized[0] = True
         old_winch = signal.signal(signal.SIGWINCH, on_winch)
+        stop_req = [False]
+
+        def on_tstp(*_):                      # an external `kill -TSTP`: suspend cleanly, like Ctrl-Z
+            stop_req[0] = True
+        old_tstp = signal.signal(signal.SIGTSTP, on_tstp)
         try:
             term.enter()
             next_poll = 0.0
             next_frame = 0.0
             pending_esc = None
             while self.running:
+                if stop_req[0]:
+                    stop_req[0] = False
+                    self.suspend(term)
+                    resized[0] = True
                 now = time.monotonic()
                 if resized[0]:
                     resized[0] = False
@@ -420,6 +429,7 @@ class App:
         finally:
             term.restore()
             signal.signal(signal.SIGWINCH, old_winch)
+            signal.signal(signal.SIGTSTP, old_tstp)
             signal.set_wakeup_fd(old_wakeup)
             os.close(wake_r)
             os.close(wake_w)
@@ -434,13 +444,23 @@ class App:
         self.dirty = True
 
 
+def _fps(v):
+    try:
+        n = int(v)
+    except ValueError:
+        raise argparse.ArgumentTypeError("--fps must be a whole number")
+    if not 1 <= n <= 60:
+        raise argparse.ArgumentTypeError("--fps must be between 1 and 60")
+    return n
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="visual-claude", description="Claw'd Studio: your Claude Code sessions as crabs.")
     ap.add_argument("--folder", help="start watching only this folder")
     ap.add_argument("--log", default=os.environ.get("AGENTVIZ_LOG") or DEFAULT_LOG, help="events.jsonl to read")
     ap.add_argument("--theme", default="auto", choices=["auto", "dark", "light"])
     ap.add_argument("--no-motion", action="store_true", help="still poses, no walking")
-    ap.add_argument("--fps", type=int, default=12)
+    ap.add_argument("--fps", type=_fps, default=12, help="max frames per second while crabs walk (1-60)")
     args = ap.parse_args(argv)
     if not (os.isatty(0) and os.isatty(1)):
         print("visual-claude needs an interactive terminal (stdin and stdout must be a tty).", file=sys.stderr)

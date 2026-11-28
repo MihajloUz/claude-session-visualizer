@@ -98,6 +98,60 @@ class Restore(unittest.TestCase):
     def test_sigterm_restores(self):
         self.check(*run_in_pty(b"", self.log, kill=signal.SIGTERM))
 
+    def test_external_sigtstp_restores_then_resumes(self):
+        # Under pty.fork the app is a session leader in an orphaned process group, where the kernel
+        # discards the stop itself; what we can check is that SIGTSTP restores the terminal first,
+        # then the app re-enters cleanly and still quits normally.
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.environ.update({"TERM": "xterm-256color", "AGENTVIZ_LOG": self.log, "XDG_CONFIG_HOME": self.tmp.name})
+            os.chdir(ROOT)
+            os.execv(sys.executable, [sys.executable, "-m", "agentviz.tui"])
+        out = b""
+
+        def drain(t):
+            nonlocal out
+            end = time.time() + t
+            while time.time() < end:
+                if select.select([fd], [], [], 0.05)[0]:
+                    try:
+                        out += os.read(fd, 65536)
+                    except OSError:
+                        return
+        try:
+            drain(1.5)
+            mark = len(out)
+            os.kill(pid, signal.SIGTSTP)
+            drain(1.0)
+            after = out[mark:].decode("utf-8", "replace")
+            self.assertIn(APP.LEAVE_SEQ, after)                      # restored before (trying to) stop
+            self.assertIn(APP.ENTER_SEQ, after[after.index(APP.LEAVE_SEQ):])   # and re-entered after
+            os.kill(pid, signal.SIGCONT)
+            os.write(fd, b"q")
+            end = time.time() + 10
+            while time.time() < end:
+                drain(0.2)
+                done, status = os.waitpid(pid, os.WNOHANG)
+                if done:
+                    break
+            else:
+                self.fail("app did not quit after SIGTSTP/SIGCONT")
+            self.assertTrue(os.WIFEXITED(status))
+        finally:
+            try:
+                os.kill(pid, signal.SIGKILL)
+                os.waitpid(pid, 0)
+            except (ProcessLookupError, ChildProcessError):
+                pass
+            os.close(fd)
+
+    def test_fps_validated(self):
+        import argparse
+        for bad in ("0", "-3", "61", "x"):
+            with self.assertRaises(argparse.ArgumentTypeError):
+                APP._fps(bad)
+        self.assertEqual(APP._fps("12"), 12)
+
     def test_keys_then_quit(self):
         self.check(*run_in_pty(b"\x1b[C\x1b[D\r\x1b?\x1bTMS\x1b[B\r\x1bq", self.log))
 
