@@ -75,11 +75,12 @@ Known roles (each has its own home spot and accessory):
 | devops | server rack | wrench + hard hat |
 | plain | visitor bench | no accessory: the bare crab |
 A session with no role, or with a role not in this list, is `plain`. An unknown role's name still shows as its label.
+app.js re-validates `role` with the same regex. `data-role` and the SVG URL only ever use a known role or `plain`, never the raw word. The raw word goes into `.label` via textContent only.
 (Roles come from Anthropic's subagent examples (code reviewer, debugger, test runner), the built-in Explore/Plan agents, and common community subagent sets.)
 
 ## Role claim
 - A Bash command that is **exactly** `echo agentviz-role=<role>` (regex `^\s*echo\s+agentviz-role=([a-z][a-z0-9-]{1,20})\s*$`)
-  sets the role for that session. Any role word is stored. The frontend maps unknown ones to `plain`. The last claim wins.
+  sets the role for that session (role words are 2–21 chars). Any valid role word is stored. The frontend maps unknown ones to `plain`. The last claim wins.
 - On a claim, log.py writes `agentviz/roles/<session_id>` (tmp + `os.replace`, so there's no shared file and no race) and stamps the role on that line and every later one.
   Sanitize session_id to `[A-Za-z0-9_-]` before using it as a filename.
 - Two sessions with the same role are both shown. The second gets slot 2 at that role's home (see layout).
