@@ -4,3 +4,4 @@ agentviz/roles/
 __pycache__/
 *.pyc
 agentviz/log_next.py
+agentviz/installs.json
