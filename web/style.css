@@ -95,15 +95,15 @@ body { display: grid; place-items: center; min-height: 100vh; font-family: var(-
 
 /* ---------- bubble (status) + label: square, pixel-edged, monospace ---------- */
 .mascot .bubble {
-  position: absolute; left: 50%; bottom: calc(100% + var(--px) * 1.5);
+  position: absolute; left: 50%; bottom: calc(100% - var(--px) * 3);   /* sits low, over the empty hat rows */
   transform: translateX(-50%);
-  width: max-content; max-width: calc(var(--px) * 40);
+  width: max-content; max-width: calc(var(--px) * 34);
   box-sizing: border-box;
-  padding: calc(var(--px) * .6) calc(var(--px) * 1.2);
+  padding: calc(var(--px) * .4) calc(var(--px) * 1);
   background: var(--bubble-bg); color: var(--bubble-fg);
   border: var(--px) solid var(--bubble-line); border-radius: 0;
   box-shadow: var(--px) var(--px) 0 var(--bubble-line);
-  font: 700 clamp(8px, 1.05cqw, 20px) / 1.2 var(--font);
+  font: 700 clamp(7px, .9cqw, 17px) / 1.2 var(--font);
   text-align: center; white-space: normal; overflow: visible; overflow-wrap: anywhere; min-height: 0;
   opacity: 0;
 }
@@ -126,8 +126,19 @@ body { display: grid; place-items: center; min-height: 100vh; font-family: var(-
   background: var(--label-bg); color: var(--label-fg);
   border: calc(var(--px) * .5) solid var(--bubble-line);
   font: 700 clamp(7px, .95cqw, 18px) / 1.2 var(--font); letter-spacing: 0; white-space: nowrap;
-  max-width: calc(var(--px) * 14); overflow: hidden; text-overflow: ellipsis; box-sizing: border-box;
+  max-width: calc(var(--px) * 17); overflow: hidden; text-overflow: ellipsis; box-sizing: border-box;
 }
+
+/* folder tag under the label (app.js shows it only when sessions span more than one folder; [hidden] stays hidden) */
+.mascot .where {
+  position: absolute; left: 50%; top: 100%; transform: translate(-50%, calc(var(--px) * 5.6));
+  padding: 0 calc(var(--px) * .8);
+  background: transparent; color: var(--label-fg); opacity: .85;
+  border: calc(var(--px) * .5) dashed var(--bubble-line);
+  font: 600 clamp(6px, .75cqw, 13px) / 1.2 var(--font); white-space: nowrap;
+  max-width: calc(var(--px) * 17); overflow: hidden; text-overflow: ellipsis; box-sizing: border-box;
+}
+.mascot .where[hidden] { display: none; }
 
 /* ---------- asking: the loudest state ---------- */
 .mascot[data-state="asking"] { z-index: 200; }
@@ -273,29 +284,30 @@ body { display: grid; place-items: center; min-height: 100vh; font-family: var(-
 .mascot[data-chat="talking"] svg .arm-l { animation: gesture .6s steps(1, end) infinite; }
 .mascot[data-chat="talking"] svg .arm-r { animation: gesture .6s steps(1, end) .3s infinite; }
 .mascot[data-chat="talking"] svg .figure { animation: bob .6s steps(1, end) infinite; }
-/* the chat bubble: comic style, thick outline, hard shadow, tail pointing at the speaker */
+/* the chat bubble: comic style (thick outline, hard shadow). It sits BESIDE the speaker at head height, on the side
+   away from the listener (the speaker faces the listener), so it never covers the crab it is talking to or the
+   crabs above; a two-step pixel tail points sideways at the speaker. */
 .mascot[data-chat="talking"] .bubble {
   opacity: 1; background: #fff; color: #14141c;
   border: calc(var(--px) * 1.5) solid #14141c; box-shadow: calc(var(--px) * 2) calc(var(--px) * 2) 0 #14141c;
-  padding: calc(var(--px) * 1) calc(var(--px) * 1.8);
-  font: 800 clamp(9px, 1.2cqw, 22px) / 1.25 var(--font); max-width: calc(var(--px) * 50);
-  bottom: calc(100% + var(--px) * 3);
+  padding: calc(var(--px) * 1) calc(var(--px) * 1.6);
+  font: 800 clamp(8px, 1.1cqw, 20px) / 1.25 var(--font); max-width: calc(var(--px) * 34);
+  bottom: calc(var(--px) * 3); left: 50%; right: auto; transform: translateX(-50%);   /* fallback: above, centred */
   animation: none;
 }
-.mascot[data-chat="talking"] .bubble::after {
-  background: #fff; width: calc(var(--px) * 4); height: calc(var(--px) * 1.5);
-  margin-left: calc(var(--px) * -2); margin-top: calc(var(--px) * -1.5);
-  border-left: calc(var(--px) * 1.5) solid #14141c; border-right: calc(var(--px) * 1.5) solid #14141c; box-shadow: none;
+.mascot[data-chat="talking"][data-face="right"] .bubble { left: auto; right: 85%; transform: none; }
+.mascot[data-chat="talking"][data-face="left"]  .bubble { right: auto; left: 85%; transform: none; }
+.mascot[data-chat="talking"] .bubble::after, .mascot[data-chat="talking"] .bubble::before { content: none; }
+.mascot[data-chat="talking"][data-face] .bubble::after, .mascot[data-chat="talking"][data-face] .bubble::before {
+  content: ""; position: absolute; top: auto; box-sizing: content-box; background: #fff; box-shadow: none;
+  border: 0 solid #14141c; border-top-width: calc(var(--px) * 1.5); border-bottom-width: calc(var(--px) * 1.5);
 }
-.mascot[data-chat="talking"] .bubble::before {          /* second step of the tail, aimed at the listener */
-  content: ""; position: absolute; top: 100%;
-  left: 50%; width: calc(var(--px) * 2); height: calc(var(--px) * 1.5);
-  margin-left: calc(var(--px) * -1); background: #fff;
-  border-left: calc(var(--px) * 1.5) solid #14141c; border-right: calc(var(--px) * 1.5) solid #14141c;
-  border-bottom: calc(var(--px) * 1.5) solid #14141c; box-sizing: content-box; z-index: 1;
-}
-.mascot[data-chat="talking"][data-face="right"] .bubble::before { transform: translateX(calc(var(--px) * 2)); }
-.mascot[data-chat="talking"][data-face="left"]  .bubble::before { transform: translateX(calc(var(--px) * -2)); }
+.mascot[data-chat="talking"][data-face] .bubble::after  { bottom: calc(var(--px) * 1); width: calc(var(--px) * 2); height: calc(var(--px) * 1.5); margin: 0; }
+.mascot[data-chat="talking"][data-face] .bubble::before { bottom: calc(var(--px) * 1.5); width: calc(var(--px) * 1.5); height: 0; z-index: 1; }
+.mascot[data-chat="talking"][data-face="right"] .bubble::after  { left: calc(100% - var(--px) * 1.5); }
+.mascot[data-chat="talking"][data-face="right"] .bubble::before { left: calc(100% + var(--px) * .5); }
+.mascot[data-chat="talking"][data-face="left"]  .bubble::after  { right: calc(100% - var(--px) * 1.5); left: auto; }
+.mascot[data-chat="talking"][data-face="left"]  .bubble::before { right: calc(100% + var(--px) * .5); left: auto; }
 .mascot[data-chat="talking"] .bubble:empty { display: none; }
 /* listening: nods, occasionally goes "!" */
 .mascot[data-chat="listening"] .bubble { display: none; }
