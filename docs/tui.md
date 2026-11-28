@@ -180,4 +180,5 @@ The user wants to pile a bunch of agents into one split tmux window and talk to 
 ### v1.2.2: `--layout tabs`
 `visual-claude crew --layout tabs`: one tmux window ("tab") per agent, named by role, plus a first window `crabs` running the TUI.
 In tabs mode, J = `select-window` to that agent's window. Inside an existing tmux session (`$TMUX` set), all windows are added to the current session.
+Never assume window or pane indices (the user has base-index 1): target by window_id `@N` / pane_id `%N` captured with `-P -F`, or by name. Tests use a private tmux socket (`-L`) with base-index 1.
 Layouts: `top` (default, split panes), `left` (split panes), `tabs` (a window per agent). crew.json may store `"layout"` too.
