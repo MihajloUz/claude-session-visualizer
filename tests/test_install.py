@@ -273,6 +273,31 @@ class Uninstall(Base):
         self.assertIn("no installs found", self.run_install("--list").stdout)
         self.assertIn("no recorded installs", self.run_install("--uninstall", "--all").stdout)
 
+    def test_uninstall_all_survives_a_bad_entry(self):
+        self.run_install("--project", self.proj)
+        bad = os.path.join(self.tmp.name, "aaa", ".claude", "settings.local.json")
+        self.write("{ not json", p=bad)
+        reg = self.registry()
+        reg[os.path.realpath(bad)] = {"where": "aaa", "since": "x"}      # sorts first
+        with open(os.path.join(self.repo, "agentviz", "installs.json"), "w") as f:
+            json.dump(reg, f)
+        r = self.run_install("--uninstall", "--all", ok=False)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("not valid JSON", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertEqual(self.ours(self.load()), {})          # the good install was still removed
+
+    @unittest.skipIf(os.geteuid() == 0, "root ignores directory permissions")
+    def test_unwritable_folder_is_a_clean_error(self):
+        os.chmod(self.proj, 0o500)
+        try:
+            r = self.run_install("--project", self.proj, ok=False)
+        finally:
+            os.chmod(self.proj, 0o700)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("error:", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+
     def test_all_needs_uninstall(self):
         self.assertNotEqual(self.run_install("--all", ok=False).returncode, 0)
 

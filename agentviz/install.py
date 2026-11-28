@@ -309,8 +309,12 @@ def main(argv=None):
             if not todo:
                 print("no recorded installs")
             rc = 0
-            for path, info in todo:
-                rc = max(rc, apply(path, info.get("where", path), True, True, a.force, False))
+            for path, info in todo:     # one bad entry must not stop the others
+                try:
+                    rc = max(rc, apply(path, info.get("where", path), True, True, a.force, False))
+                except (SettingsError, OSError) as e:
+                    print("error: %s: %s" % (path, e), file=sys.stderr)
+                    rc = max(rc, 2)
             return rc
         if a.project is not None:
             d = os.path.abspath(a.project)
@@ -321,7 +325,7 @@ def main(argv=None):
         if a.user:
             return apply(user_settings(), "user", a.uninstall, a.write, a.force, True)
         ap.error("one of --project [DIR], --list, --uninstall --all, --user is required")
-    except SettingsError as e:
+    except (SettingsError, OSError) as e:      # e.g. unwritable folder: a message, not a traceback
         print("error: %s" % e, file=sys.stderr)
         return 2
 
