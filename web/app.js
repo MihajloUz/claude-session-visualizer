@@ -4,7 +4,7 @@
 
 // Known roles get their own mascot + home; any other (or no) role renders as "plain" (spec v3).
 const KNOWN_ROLES = ["coder", "reviewer", "designer", "joker", "planner", "tester", "debugger",
-                     "researcher", "docs", "security", "devops"];
+                     "researcher", "docs", "security", "devops", "coordinator"];
 const ROLE_WORD = /^[a-z][a-z0-9-]{1,20}$/;      // same rule as log.py
 const ASK_NTYPES = new Set(["permission_prompt", "elicitation_dialog"]);
 const TOOLS = ["read", "edit", "bash", "web", "agent", "chat", "other"];
@@ -56,7 +56,9 @@ function svgFor(role) {
     svgCache.set(role, fetch("mascots/" + role + ".svg")
       .then((r) => (r.ok ? r.text() : ""))
       .then((t) => (t.includes("<svg") ? t : ""))
-      .catch(() => ""));
+      .catch(() => "")
+      // A role whose art isn't drawn yet borrows the plain crab rather than rendering empty.
+      .then((t) => (t || role === "plain" ? t : svgFor("plain"))));
   }
   return svgCache.get(role);
 }

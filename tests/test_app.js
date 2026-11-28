@@ -57,6 +57,9 @@ setTimeout(() => {
   assert.equal(st(), undefined, "asking > 2h removed");
   // edit bubble without target
   assert.equal(vm.runInContext('toolBubble("edit","Edit","")', ctx), "editing");
+  // coordinator is a known role (not plain)
+  sendAs("k", { event: "SessionStart", role: "coordinator" }); advance(2100);
+  assert.equal(S("k").el.dataset.role, "coordinator");
   // ---- chat ----
   sendAs("a", { event: "SessionStart", pid: 111, name: "proj-aa", role: "coder" });
   sendAs("b", { event: "SessionStart", pid: 222, name: "proj-bb", role: "reviewer" });
