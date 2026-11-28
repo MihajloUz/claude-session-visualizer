@@ -17,7 +17,7 @@ states, same chat walks. Keyboard-driven. `S` picks which folder to watch, and f
 
 ## Screen layout
 ```
-╭─ Claw'd Studio ── 📁 claude-code-visualizer ── 4 crabs · 1 needs you ─────────── 23:41 ─╮
+╭─ Claw'd Studio ── ▸ claude-code-visualizer ── 4 crabs · 1 needs you ─────────── 23:41 ─╮
 │                                                                                         │
 │                     ROOM (half-block pixel art, scaled to fit)                          │
 │                                                                                         │
@@ -104,3 +104,37 @@ ts-based timers). Same inputs → same states as app.js. Tests mirror the node h
 | `docs/tui.md` | coordinator |
 The reviewer reviews: terminal restore, injection sanitizing, resize/tiny terminals, CPU, the folder-add path (no shell, confirm,
 symlink/permissions via install.py), and that `--bin` only writes `~/.local/bin/visual-claude`.
+
+## v1.1: review decisions (all of the reviewer's findings are accepted)
+**Terminal**
+- Use **raw mode** (`tty.setraw`, ISIG off). Ctrl-C arrives as 0x03 and means quit. Ctrl-Z (0x1a) suspends by hand: restore → `SIGTSTP` with SIG_DFL →
+  on SIGCONT, re-enter raw + alt screen + hide cursor + `\e[?7l`, re-read the size, invalidate the diff buffer, full redraw.
+- One idempotent `restore()`: tcsetattr(saved, TCSADRAIN) + `\e[0m\e[?25h\e[?7h\e[?1049l`. It's called from finally and atexit, and EIO is swallowed.
+  SIGTERM/SIGHUP handlers only raise SystemExit. Print crash tracebacks only after restore(). The README documents `reset` for SIGKILL.
+- If stdin/stdout isn't a tty, refuse with a clear message. Write with an os.write loop. A lone Esc waits 50ms. Use signal.set_wakeup_fd so SIGWINCH wakes the select.
+- Autowrap is off while running (`\e[?7l`). Size comes from os.get_terminal_size, and 0×0 counts as too small. Every resize = clear + full redraw.
+- Property test: every size 1..250 × 1..80, with modals and panels open, must render with no exception and no out-of-bounds cell.
+- Theme auto = COLORFGBG if present, else dark. No OSC queries. Honor NO_COLOR. In a non-UTF-8 locale, use an ASCII fallback for chrome and
+  sprites (`#`-style blocks). Output is always encoded as UTF-8 bytes. No mouse, no bracketed paste. Both `q` and `Q` quit.
+- No emoji in the chrome.
+
+**Sanitizer**: a single choke point. The cell/text writer is the ONLY output path and sanitizes everything (log fields, tool_name, ids, folder names,
+completion entries, install messages). It drops Unicode categories Cs, Cc, Cf, Co, Cn, Zl and Zp, plus ZWJ, VS15/16 and combining marks. Width: east_asian_width W/F
+or non-BMP → 2. A 2-wide char is never split at the right edge (pad it).
+
+**CPU**: the select timeout = the next animation deadline. Idle animations run at 2–4 fps, model ticks at 1 Hz, and the clock repaints once a minute. With --no-motion and
+no events, it wakes about 1×/s. Measured with getrusage on a pty over 30s, it must be < 3%. The pause buffer is capped at 10k events, then shows "missed N".
+
+**Model parity**: shared JSON test vectors at `tests/vectors/*.json` (event sequence + virtual clock → expected per-session state/role/slot/chat),
+used by BOTH the node harness (app.js) and the Python tests. The chat pair rate limit follows app.js: **20s per pair**, which is the spec value now.
+Under a folder filter, a chat with a crab in a hidden folder shows the visible crab's bubble at home, with no walk.
+
+**Folder add**: refactor install.py so the core functions return `(rc, messages)` (or take a log callback) and never print. The CLI prints
+those messages. Exit 3 (duplicate) is shown as a message. The TUI never offers --force. Path input: `~`/`~user` only at the start, and relative
+paths are relative to the launch cwd (shown in the prompt). Strip the input, reject non-directories, and show the realpath before confirming. Tab completion catches
+PermissionError and caps at 200 entries. The confirm defaults to N. Writes never happen while paused or during replay.
+state.json: `$XDG_CONFIG_HOME/visual-claude/` (else ~/.config), dir 0700, file 0600, tmp + os.replace, corrupt → ignore.
+
+**--bin**: writes ONLY `~/.local/bin/visual-claude` (mkdir the dir 0755 if needed), as a symlink via tmp + os.replace. If the path exists and isn't our symlink,
+it refuses unless --force. It never touches PATH or rc files, and prints a hint if ~/.local/bin isn't on PATH. `--bin --uninstall` removes only our link.
+bin/visual-claude finds the repo via realpath(__file__) and is mode 100755 in git. `agentviz/__init__.py` stays empty.
