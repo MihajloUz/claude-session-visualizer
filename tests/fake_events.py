@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Write a believable stream of fake hook events for a demo without real hooks.
+
+Usage:
+  python3 agentviz/server.py &            # then open http://localhost:8765
+  python3 tests/fake_events.py            # coder, reviewer, designer, joker + a guest
+  python3 tests/fake_events.py --speed 3 --duration 60 --log /tmp/x.jsonl
+
+Lines use the events.jsonl format from docs/design.md (v2) and are appended to
+$AGENTVIZ_LOG / --log / agentviz/events.jsonl, one os.write per line, like log.py.
+"""
+import argparse
+import json
+import os
+import random
+import threading
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CWD = ROOT
+LOCK = threading.Lock()
+
+TOOLS = {
+    "coder": [("Read", "read", "agentviz/log.py"), ("Edit", "edit", "agentviz/log.py"),
+              ("Edit", "edit", "web/app.js"), ("Bash", "bash", "python3 -m"),
+              ("Bash", "bash", "git commit"), ("Grep", "read", "def main"),
+              ("Write", "edit", "tests/test_log.py")],
+    "reviewer": [("Read", "read", "agentviz/log.py"), ("Read", "read", "web/app.js"),
+                 ("Grep", "read", "os.write"), ("Bash", "bash", "python3 -m"),
+                 ("Bash", "bash", "git diff")],
+    "designer": [("Write", "edit", "web/style.css"), ("Edit", "edit", "web/mascots/coder.svg"),
+                 ("Read", "read", "docs/design.md"), ("WebFetch", "web", "developer.mozilla.org"),
+                 ("Edit", "edit", "web/playfield.svg")],
+    "joker": [("Edit", "edit", "web/quips.json")],
+    "guest": [("WebSearch", "web", "server-sent events python"), ("Read", "read", "README.md"),
+              ("Agent", "agent", "Explore the repo"), ("mcp__docs__read", "other", None)],
+}
+
+
+def ts():
+    t = time.time()
+    return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t)) + ".%03dZ" % (int(t * 1000) % 1000)
+
+
+class Writer:
+    def __init__(self, path):
+        self.path = path
+
+    def emit(self, session, role, event, **kw):
+        line = {"ts": ts(), "session": session, "event": event, **kw}
+        if role != "guest":
+            line["role"] = role
+        line["cwd"] = CWD
+        data = (json.dumps(line, separators=(",", ":")) + "\n").encode()
+        with LOCK:
+            fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+            try:
+                os.write(fd, data)
+            finally:
+                os.close(fd)
+
+
+def agent(w, role, speed, stop, rng):
+    sid = "fake-%s-%04x" % (role, rng.randrange(65536))
+    nap = lambda a, b: stop.wait(rng.uniform(a, b) / speed)
+    claimed = role == "guest"
+    w.emit(sid, "guest", "SessionStart", )
+    nap(1, 3)
+    if not claimed:
+        w.emit(sid, role, "PreToolUse", tool="bash", tool_name="Bash", target="echo")
+        w.emit(sid, role, "PostToolUse", tool="bash", tool_name="Bash", target="echo")
+    while not stop.is_set():
+        w.emit(sid, role, "UserPromptSubmit")
+        nap(1, 4)
+        for _ in range(rng.randint(1, 1 if role == "joker" else 7)):
+            if stop.is_set():
+                break
+            name, kind, target = rng.choice(TOOLS[role])
+            kw = {"tool": kind, "tool_name": name}
+            if target:
+                kw["target"] = target
+            w.emit(sid, role, "PreToolUse", **kw)
+            if rng.random() < 0.08:
+                w.emit(sid, role, "Notification")   # permission prompt
+                nap(4, 9)
+            nap(0.5, 4 if kind != "bash" else 7)
+            if rng.random() < 0.1:
+                w.emit(sid, role, "PostToolUseFailure", ok=False, **kw)
+            else:
+                w.emit(sid, role, "PostToolUse", **kw)
+            if kind == "agent":
+                w.emit(sid, role, "SubagentStop")
+            nap(0.5, 2.5)
+        w.emit(sid, role, "Stop")
+        nap(6, 20 if role != "joker" else 60)
+    w.emit(sid, role, "SessionEnd")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--log", default=os.environ.get("AGENTVIZ_LOG")
+                    or os.path.join(ROOT, "agentviz", "events.jsonl"))
+    ap.add_argument("--speed", type=float, default=1.0, help="time multiplier (2 = twice as fast)")
+    ap.add_argument("--duration", type=float, default=0, help="seconds to run (0 = until Ctrl-C)")
+    ap.add_argument("--seed", type=int, default=None)
+    a = ap.parse_args()
+    rng = random.Random(a.seed)
+    w, stop = Writer(a.log), threading.Event()
+    print(f"fake_events: writing to {a.log} (Ctrl-C to stop)", flush=True)
+    threads = []
+    for i, role in enumerate(["coder", "reviewer", "designer", "joker", "guest"]):
+        t = threading.Thread(target=agent, args=(w, role, a.speed, stop, random.Random(rng.random())),
+                             daemon=True)
+        threads.append(t)
+        t.start()
+        stop.wait(1.5 / a.speed)   # stagger the walk-ins
+    try:
+        if a.duration:
+            stop.wait(a.duration)
+        else:
+            while True:
+                time.sleep(3600)
+    except KeyboardInterrupt:
+        pass
+    stop.set()
+    for t in threads:
+        t.join(timeout=2)   # lets each agent emit SessionEnd
+
+
+if __name__ == "__main__":
+    main()

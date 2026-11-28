@@ -1,0 +1,10 @@
+{
+  "_note": "Placeholder written by the coder. The joker owns this file and should replace it.",
+  "idle": ["Anyone want to pair on doing nothing?", "I'm on standby. Very busy standby."],
+  "edit": ["Bold edit. I respect it.", "Ah yes, the classic 'change one line' move."],
+  "read": ["Reading the docs? Who does that?", "Speed-reading again, I see."],
+  "fail": ["That's not a bug, that's a surprise.", "Well, it worked on my machine."],
+  "finish": ["Ship it! (Don't actually, ask the reviewer.)", "Another one done. Applause."],
+  "join": ["Welcome to the playfield!", "Oh good, more friends."],
+  "quiet": ["It's so quiet I can hear the CPU fan.", "Nap time for everyone, apparently."]
+}
