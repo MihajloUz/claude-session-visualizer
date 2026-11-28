@@ -506,6 +506,10 @@ def _fps(v):
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "crew":
+        from . import crew
+        return crew.main(argv[1:])
     ap = argparse.ArgumentParser(prog="visual-claude", description="Claw'd Studio: your Claude Code sessions as crabs.")
     ap.add_argument("--folder", help="start watching only this folder")
     ap.add_argument("--log", default=os.environ.get("AGENTVIZ_LOG") or DEFAULT_LOG, help="events.jsonl to read")
