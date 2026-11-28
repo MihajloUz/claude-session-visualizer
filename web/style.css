@@ -144,14 +144,14 @@ body { display: grid; place-items: center; min-height: 100vh; font-family: var(-
 .mascot[data-state="asking"] { z-index: 200; }
 .mascot[data-state="asking"] .bubble {
   background: var(--ask); color: #fff; border-color: var(--ink); box-shadow: var(--px) var(--px) 0 var(--ink);
-  animation: bl-slow 1s steps(1, end) infinite;
+  animation: bl-ask 1s steps(1, end) infinite;
 }
 .mascot[data-state="asking"] .bubble::after { background: var(--ask); border-color: var(--ink); box-shadow: 0 var(--px) 0 var(--ink); }
 /* a flat orange pad under the feet that blinks */
 .mascot[data-state="asking"]::before {
   content: ""; position: absolute; left: 50%; bottom: calc(var(--px) * -1.5); width: calc(var(--px) * 16); height: calc(var(--px) * 1);
   transform: translateX(-50%); background: var(--ask); box-shadow: 0 calc(var(--px) * 1) 0 var(--ink);
-  animation: bl-slow .5s steps(1, end) infinite;
+  animation: bl-ask .8s steps(1, end) infinite;
 }
 
 /* ---------- parts: baseline ---------- */
@@ -222,7 +222,7 @@ body { display: grid; place-items: center; min-height: 100vh; font-family: var(-
 .mascot[data-state="working"][data-tool="bash"] svg .keys { animation: bl-slow .4s steps(1, end) infinite; }
 .mascot[data-state="working"][data-tool="bash"][data-role="devops"] svg .wrench { animation: jit .3s steps(1, end) infinite; }
 /* web: eyes up at a turning globe */
-.mascot[data-state="working"][data-tool="web"] svg .eyes { translate: 0 -1px; }
+.mascot[data-state="working"][data-tool="web"] svg .eyes { translate: 1px 0; }
 .mascot[data-state="working"][data-tool="web"] svg .g1 { animation: bl-slow 1.2s steps(1, end) infinite; }
 .mascot[data-state="working"][data-tool="web"] svg .g2 { animation: bl-slow-inv 1.2s steps(1, end) infinite; }
 /* agent: a little helper hops, claw points */
@@ -239,8 +239,7 @@ body { display: grid; place-items: center; min-height: 100vh; font-family: var(-
 .mascot[data-state="asking"] svg .figure { animation: hop 1s steps(1, end) infinite; }
 .mascot[data-state="asking"] svg .arm { translate: 0 -2px; animation: wave .4s steps(1, end) infinite; }
 .mascot[data-state="asking"] svg .arm-l { animation-delay: .2s; }
-.mascot[data-state="asking"] svg .eyes { translate: 0 -1px; }
-.mascot[data-state="asking"] svg .fx-ask { opacity: 1; animation: bl-slow .6s steps(1, end) infinite; }
+.mascot[data-state="asking"] svg .fx-ask { opacity: 1; animation: bl-ask .8s steps(1, end) infinite; }
 .mascot[data-state="asking"] svg .beam { opacity: .8; }
 
 /* ---------- waiting: finished, your turn ---------- */
@@ -332,10 +331,11 @@ body { display: grid; place-items: center; min-height: 100vh; font-family: var(-
 @keyframes jit { 0%, 49% { translate: 0 0; } 50%, 100% { translate: -1px 1px; } }
 @keyframes scan { 0%, 33% { translate: -1px 0; } 34%, 66% { translate: 0 0; } 67%, 100% { translate: 1px 0; } }
 @keyframes scan-y { 0%, 49% { translate: 0 0; } 50%, 100% { translate: -1px 0; } }
-@keyframes look { 0%, 49% { translate: 1px -1px; } 50%, 100% { translate: -1px -1px; } }
+@keyframes look { 0%, 49% { translate: 1px 0; } 50%, 100% { translate: -1px 0; } }   /* never up: hat brims cover the top row */
 @keyframes hop-buddy { 0%, 49% { translate: 0 0; } 50%, 100% { translate: 0 -1px; } }
 @keyframes dot { 0%, 32% { opacity: 1; } 33%, 100% { opacity: .2; } }
 @keyframes bl-slow { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes bl-ask { 0%, 74% { opacity: 1; } 75%, 100% { opacity: 0; } }   /* asking: on 75% of the cycle, so it is rarely missed */
 @keyframes bl-slow-inv { 0%, 49% { opacity: 0; } 50%, 100% { opacity: 1; } }
 @keyframes ping { 0%, 84% { opacity: 0; } 85%, 92% { opacity: 1; } 93%, 100% { opacity: 0; } }
 @keyframes z1 { 0%, 24% { opacity: 0; } 25%, 100% { opacity: 1; } }
