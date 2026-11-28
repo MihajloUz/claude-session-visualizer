@@ -114,6 +114,53 @@ class ServerTest(unittest.TestCase):
         r.readline()  # ready's data line
         self.assertEqual(self.read_events(r, 1)[0]["i"], 3)
 
+    def raw_get(self, path, host):
+        s = socket.create_connection(("127.0.0.1", self.port))
+        s.sendall(f"GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n".encode())
+        s.settimeout(3)
+        data = b""
+        try:
+            while chunk := s.recv(4096):
+                data += chunk
+                if path == "/events":
+                    break
+        except socket.timeout:
+            pass
+        s.close()
+        return data.split(b"\r\n", 1)[0]
+
+    def test_host_header_checked(self):
+        self.append(line(1) + "\n")
+        self.start()
+        for host in (f"127.0.0.1:{self.port}", f"localhost:{self.port}"):
+            with self.subTest(host=host):
+                self.assertIn(b" 200 ", self.raw_get("/", host))
+                self.assertIn(b" 200 ", self.raw_get("/events", host))
+        for host in ("evil.example", f"evil.example:{self.port}", "127.0.0.1:1",
+                     f"localhost.evil.example:{self.port}", ""):
+            with self.subTest(host=host):
+                self.assertIn(b" 403 ", self.raw_get("/", host))
+                self.assertIn(b" 403 ", self.raw_get("/events", host))
+
+    def test_replay_reads_only_the_tail(self):
+        # 3MB of junk-free but huge lines first, then 600 small ones: replay must not need them
+        big = json.dumps({"session": "s", "event": "Stop", "pad": "x" * 5000})
+        self.append("".join(big + "\n" for _ in range(600)))
+        self.append("".join(line(i) + "\n" for i in range(600)))
+        self.start()
+        got = self.read_events(self.sse(), 500)
+        self.assertEqual(got[0]["i"], 100)
+        self.assertEqual(got[-1]["i"], 599)
+
+    def test_replay_from_mid_line_drops_partial(self):
+        # a single line straddling the seek point must be dropped, not sent half-parsed
+        self.append("".join(line(i) + "\n" for i in range(5)))
+        pad = json.dumps({"session": "s", "event": "Stop", "i": -1, "pad": "y" * (300 * 1024)})
+        self.append(pad + "\n" + line(5) + "\n")
+        self.start()
+        r = self.sse()
+        self.assertEqual(self.read_events(r, 1)[0]["i"], 5)
+
     def test_missing_log_then_created(self):
         self.start()
         r = self.sse()
