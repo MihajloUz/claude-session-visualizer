@@ -3,3 +3,4 @@ agentviz/events.jsonl
 agentviz/roles/
 __pycache__/
 *.pyc
+agentviz/log_next.py
