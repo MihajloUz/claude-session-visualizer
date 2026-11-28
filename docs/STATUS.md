@@ -24,7 +24,7 @@ Last updated: 2026-11-28 ~23:25. If the coordinator session is gone, read this a
 ## visual-claude TUI (docs/tui.md)
 - The MVP PASSED review at 8ed116c and is installed as ~/.local/bin/visual-claude (symlink). Run: `visual-claude`.
 - Not built yet (deferred for usage): `crew` tmux launcher + J (spec v1.2–1.2.2), A/D folder add/unhook in the S picker, tabs/left layouts.
-- Open nits: handle external SIGTSTP via suspend(), validate --fps > 0.
+- Nits fixed in 3a7774e (external SIGTSTP, --fps 1–60).
 
 ## Demo
 `python3 agentviz/server.py & python3 tests/fake_events.py`, then open http://localhost:8765
