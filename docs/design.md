@@ -73,6 +73,7 @@ Known roles (each has its own home spot and accessory):
 | docs | writing nook | quill + scroll |
 | security | by the door | shield + little cap |
 | devops | server rack | wrench + hard hat |
+| coordinator | room center / by the door | clipboard + headset |
 | plain | visitor bench | no accessory: the bare crab |
 A session with no role, or with a role not in this list, is `plain`. An unknown role's name still shows as its label.
 app.js re-validates `role` with the same regex. `data-role` and the SVG URL only ever use a known role or `plain`, never the raw word. The raw word goes into `.label` via textContent only.
