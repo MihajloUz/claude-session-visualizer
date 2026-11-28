@@ -3,7 +3,7 @@
 
 Usage:
   python3 agentviz/server.py &            # then open http://localhost:8765
-  python3 tests/fake_events.py            # coder, reviewer, designer, joker + a guest
+  python3 tests/fake_events.py            # 4 core roles, planner, tester, intern (unknown) + a plain crab
   python3 tests/fake_events.py --speed 3 --duration 60 --log /tmp/x.jsonl
 
 Lines use the events.jsonl format from docs/design.md (v2) and are appended to
@@ -32,7 +32,12 @@ TOOLS = {
                  ("Read", "read", "docs/design.md"), ("WebFetch", "web", "developer.mozilla.org"),
                  ("Edit", "edit", "web/playfield.svg")],
     "joker": [("Edit", "edit", "web/quips.json")],
-    "guest": [("WebSearch", "web", "server-sent events python"), ("Read", "read", "README.md"),
+    "planner": [("Read", "read", "docs/design.md"), ("Write", "edit", "docs/plan.md"),
+                ("Agent", "agent", "Plan the server work")],
+    "tester": [("Bash", "bash", "python3 pytest"), ("Read", "read", "tests/test_log.py"),
+               ("Bash", "bash", "make test")],
+    "intern": [("Read", "read", "README.md"), ("Grep", "read", "TODO")],   # unknown role -> plain
+    "plain": [("WebSearch", "web", "server-sent events python"), ("Read", "read", "README.md"),
               ("Agent", "agent", "Explore the repo"), ("mcp__docs__read", "other", None)],
 }
 
@@ -48,7 +53,7 @@ class Writer:
 
     def emit(self, session, role, event, **kw):
         line = {"ts": ts(), "session": session, "event": event, **kw}
-        if role != "guest":
+        if role != "plain":
             line["role"] = role
         line["cwd"] = CWD
         data = (json.dumps(line, separators=(",", ":")) + "\n").encode()
@@ -63,8 +68,8 @@ class Writer:
 def agent(w, role, speed, stop, rng):
     sid = "fake-%s-%04x" % (role, rng.randrange(65536))
     nap = lambda a, b: stop.wait(rng.uniform(a, b) / speed)
-    claimed = role == "guest"
-    w.emit(sid, "guest", "SessionStart", )
+    claimed = role == "plain"
+    w.emit(sid, "plain", "SessionStart")
     nap(1, 3)
     if not claimed:
         w.emit(sid, role, "PreToolUse", tool="bash", tool_name="Bash", target="echo")
@@ -81,7 +86,7 @@ def agent(w, role, speed, stop, rng):
                 kw["target"] = target
             w.emit(sid, role, "PreToolUse", **kw)
             if rng.random() < 0.08:
-                w.emit(sid, role, "Notification")   # permission prompt
+                w.emit(sid, role, "Notification", ntype="permission_prompt")
                 nap(4, 9)
             nap(0.5, 4 if kind != "bash" else 7)
             if rng.random() < 0.1:
@@ -92,6 +97,9 @@ def agent(w, role, speed, stop, rng):
                 w.emit(sid, role, "SubagentStop")
             nap(0.5, 2.5)
         w.emit(sid, role, "Stop")
+        if rng.random() < 0.3:
+            nap(3, 6)
+            w.emit(sid, role, "Notification", ntype="idle_prompt")   # must NOT make it ask
         nap(6, 20 if role != "joker" else 60)
     w.emit(sid, role, "SessionEnd")
 
@@ -108,7 +116,7 @@ def main():
     w, stop = Writer(a.log), threading.Event()
     print(f"fake_events: writing to {a.log} (Ctrl-C to stop)", flush=True)
     threads = []
-    for i, role in enumerate(["coder", "reviewer", "designer", "joker", "guest"]):
+    for i, role in enumerate(["coder", "reviewer", "designer", "joker", "planner", "tester", "intern", "plain"]):
         t = threading.Thread(target=agent, args=(w, role, a.speed, stop, random.Random(rng.random())),
                              daemon=True)
         threads.append(t)

@@ -2,12 +2,17 @@
 // Contract: docs/design.md (v2). The designer owns style.css and the SVGs.
 "use strict";
 
-const ROLES = ["coder", "reviewer", "designer", "joker", "guest"];
+// Known roles get their own mascot + home; any other (or no) role renders as "plain" (spec v3).
+const KNOWN_ROLES = ["coder", "reviewer", "designer", "joker", "planner", "tester", "debugger",
+                     "researcher", "docs", "security", "devops"];
+const ROLE_WORD = /^[a-z][a-z0-9-]{1,20}$/;      // same rule as log.py
+const ASK_NTYPES = new Set(["permission_prompt", "elicitation_dialog"]);
 const TOOLS = ["read", "edit", "bash", "web", "agent", "other"];
 const ARRIVE_MS = 2000, LEAVE_MS = 2000, FAIL_MS = 2000, PUFF_MS = 1500;
 const LOST_POST_MS = 5 * 60 * 1000;    // working with no event: assume a lost PostToolUse
+const THINK_IDLE_MS = 3 * 60 * 1000;   // thinking with no event: an Esc interrupt may not fire Stop
 const SLEEP_MS = 10 * 60 * 1000;
-const GONE_MS = SLEEP_MS + 2 * 60 * 60 * 1000;  // sleeping > 2h: dead session
+const GONE_MS = 2 * 60 * 60 * 1000;   // sleeping or asking for > 2h: dead session
 const QUIP_EVERY_MS = 45000, QUIP_SHOW_MS = 6000, REACT_GAP_MS = 8000;
 
 const STATE_BUBBLE = { thinking: "hmm…", asking: "needs you!", waiting: "your turn", leaving: "bye!" };
@@ -30,7 +35,7 @@ function toolBubble(kind, name, target) {
   const t = target || "";
   switch (kind) {
     case "read": return t ? "reading " + clip(base(t), 26) : "reading";
-    case "edit": return "editing " + clip(base(t), 26);
+    case "edit": return t ? "editing " + clip(base(t), 26) : "editing";
     case "bash": return "$ " + clip(t || "…", 28);
     case "web": return name === "WebSearch" ? "searching " + clip(t, 22) : "browsing " + clip(t, 24);
     case "agent": return "delegating: " + clip(t, 20);
@@ -61,9 +66,11 @@ function makeEl(s) {
 function render(s) {
   const el = s.el;
   if (!el) return;
+  const label = s.label || s.role;
+  const labelEl = el.querySelector(".label");
+  if (labelEl.textContent !== label) labelEl.textContent = label;   // raw role word: text only
   if (el.dataset.role !== s.role) {
-    el.dataset.role = s.role;
-    el.querySelector(".label").textContent = s.role;
+    el.dataset.role = s.role;     // always a known role or "plain", never the raw word
     const body = el.querySelector(".body"), role = s.role;
     body.innerHTML = "";
     // The SVGs come from our own web/mascots/ (designer-owned), so inlining them is trusted.
@@ -89,7 +96,7 @@ function freeSlot(role, self) {
 
 // ---------- state machine ----------
 function spawn(id) {
-  const s = { id, role: "guest", slot: 0, state: "idle", pending: null, inflight: 0, tool: null,
+  const s = { id, role: "plain", label: "", slot: 0, state: "idle", pending: null, inflight: 0, tool: null,
               bubble: "", quip: "", puff: "", fail: false, lastTs: 0, timers: {} };
   sessions.set(id, s);
   s.slot = freeSlot(s.role, s);
@@ -97,7 +104,10 @@ function spawn(id) {
   if (!replaying) {
     s.state = "arriving";
     later(s, "arrive", ARRIVE_MS, () => {
-      if (s.state === "arriving") enter(s, s.pending || "idle");
+      if (s.state !== "arriving") return;
+      const next = s.pending || "idle";
+      s.state = "idle";          // leave arriving first, or enter() would defer again
+      enter(s, next);
     });
     react("join", s);
   }
@@ -130,10 +140,20 @@ function removeSession(s) {
   sessions.delete(s.id);
 }
 
-function setRole(s, role) {
-  if (!ROLES.includes(role) || role === s.role) return;
+// Sticky: only a valid role word changes anything; lines without a role never demote.
+function setRole(s, word) {
+  if (typeof word !== "string" || !ROLE_WORD.test(word)) return;
+  s.label = word;
+  const role = KNOWN_ROLES.includes(word) ? word : "plain";
+  if (role === s.role) return;
   s.role = role;
   s.slot = freeSlot(role, s);
+}
+
+// Notification -> asking? Only for permission prompts/questions; without ntype, only mid-turn.
+function isAsk(ev, cur) {
+  if (ev.ntype) return ASK_NTYPES.has(ev.ntype);
+  return cur === "thinking" || cur === "working";
 }
 
 function handle(ev) {
@@ -141,9 +161,10 @@ function handle(ev) {
   const ts = Date.parse(ev.ts) || now();
   const s = sessions.get(ev.session) || spawn(ev.session);
   s.lastTs = Math.max(s.lastTs, ts);
-  setRole(s, ev.role || "guest");
+  setRole(s, ev.role);
   const live = !replaying;
-  const cur = s.state === "arriving" ? s.pending : s.state;
+  const cur = (s.state === "arriving" ? s.pending : s.state) || "idle";
+  if (ev.event === "Notification" && !isAsk(ev, cur)) { render(s); return; }  // e.g. idle reminder
   if (cur === "sleeping") enter(s, "idle");
 
   switch (ev.event) {
@@ -201,9 +222,14 @@ function tick() {
   for (const s of [...sessions.values()]) {
     if (s.state === "leaving" || s.state === "arriving") continue;
     const quiet = t - s.lastTs;
-    if (quiet > GONE_MS) { removeSession(s); continue; }
+    if (s.state === "asking") {           // the state the user must act on never decays
+      if (quiet > GONE_MS) removeSession(s);
+      continue;
+    }
+    if (quiet > SLEEP_MS + GONE_MS) { removeSession(s); continue; }
     let changed = false;
     if (s.state === "working" && quiet > LOST_POST_MS) { s.inflight = 0; enter(s, "thinking"); changed = true; }
+    if (s.state === "thinking" && quiet > THINK_IDLE_MS) { enter(s, "idle"); changed = true; }
     if (s.state !== "sleeping" && quiet > SLEEP_MS) { s.inflight = 0; enter(s, "sleeping"); changed = true; }
     if (changed) render(s);
   }
@@ -265,4 +291,4 @@ fetch("quips.json").then((r) => r.json()).then((q) => { quips = q || {}; }).catc
 setInterval(tick, 5000);
 setInterval(periodicQuip, QUIP_EVERY_MS);
 // Preload every mascot SVG first so no .body ever renders empty (svgFor never rejects).
-Promise.all(ROLES.map(svgFor)).then(connect);
+Promise.all([...KNOWN_ROLES, "plain"].map(svgFor)).then(connect);
