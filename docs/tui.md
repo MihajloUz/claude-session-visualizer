@@ -138,3 +138,29 @@ state.json: `$XDG_CONFIG_HOME/visual-claude/` (else ~/.config), dir 0700, file 0
 **--bin**: writes ONLY `~/.local/bin/visual-claude` (mkdir the dir 0755 if needed), as a symlink via tmp + os.replace. If the path exists and isn't our symlink,
 it refuses unless --force. It never touches PATH or rc files, and prints a hint if ~/.local/bin isn't on PATH. `--bin --uninstall` removes only our link.
 bin/visual-claude finds the repo via realpath(__file__) and is mode 100755 in git. `agentviz/__init__.py` stays empty.
+
+## v1.2: crew launcher (tmux)
+The user wants to pile a bunch of agents into one split tmux window and talk to them in their panes. The crab room is the map.
+
+### `visual-claude crew [DIR] [--roles coder,reviewer,designer] [--layout top|left] [--name NAME]`
+- DIR defaults to the cwd. If DIR has no Claw'd hooks, ask "Add hooks to DIR? y/N" and use install.py's functions (no shell, never --force).
+- Creates a tmux session `clawd-<dirname>` (if already inside tmux: a new window in the current session instead).
+  - The pane layout (default `top`): the crab TUI (`visual-claude --folder DIR`) on top at ~40% height, and agent panes tiled below.
+    `left`: the TUI on the left at ~45%, agents stacked on the right. Re-tile after each split (`select-layout` for the agent area).
+  - One pane per role, started in DIR with `claude "<role intro>"`. The intro prompt is:
+    `You are the <role> on this team, working in <DIR>. First run exactly this as its own Bash command: echo agentviz-role=<role>  Then wait for instructions.`
+  - Pane titles are set to the role (`select-pane -T`), with pane border titles on.
+- Default roles when `--roles` is omitted: read `DIR/.claude/crew.json` (`{"roles":[...]}`) if present, else `coder,reviewer`.
+  `--save` writes the given roles to crew.json.
+- Never attaches to the agents' input; the user types in the panes.
+- **Safety:** every tmux call uses `subprocess.run([...argv...])`, never `shell=True`. The command string tmux runs in a pane is built with
+  `shlex.join`/`shlex.quote` (DIR may contain spaces or quotes). Role words are validated with the role regex before use. If tmux isn't
+  installed, say so and exit 1.
+
+### In the TUI
+- `J`: jump to the selected crab's tmux pane. Map the crab's logged `pid` → the tmux pane whose `pane_pid` is that pid or an ancestor of it
+  (`tmux list-panes -a -F '#{pane_id} #{pane_pid}'` + the /proc ppid walk, bounded), then `tmux switch-client -t` / `select-window` /
+  `select-pane`. If it's not in tmux or no pane is found: a toast showing the session name + folder.
+- `+`: add an agent pane to the current crew: a role picker (known roles + free text validated by the regex), then split + re-tile.
+  Only offered when the TUI itself runs inside a crew window.
+- The help overlay and bottom hints include J and +.
