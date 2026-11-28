@@ -9,7 +9,7 @@ const listeners = {}; let es;
 const ctx = { console, Date: class extends Date { static now() { return T; } static parse(s) { return Date.parse(s); } },
   setTimeout(fn, ms) { timers.push({ at: T + ms, fn }); return timers.length; }, clearTimeout() {}, setInterval() {},
   fetch: () => Promise.resolve({ ok: true, text: () => Promise.resolve("<svg/>"), json: () => Promise.resolve({}) }),
-  document: { getElementById: () => mkEl(), createElement: () => mkEl() },
+  document: { title: "", getElementById: (() => { const els = {}; return (id) => els[id] || (els[id] = mkEl()); })(), createElement: () => mkEl() },
   getComputedStyle: (el) => ({ getPropertyValue: (k) => (k === "--home-x" ? String(el._hx ?? 50) : k === "--home-y" ? "75" : "") }),
   EventSource: function () { es = this; this.addEventListener = (n, f) => (listeners[n] = f); } };
 vm.createContext(ctx);
@@ -60,6 +60,19 @@ setTimeout(() => {
   // coordinator is a known role (not plain)
   sendAs("k", { event: "SessionStart", role: "coordinator" }); advance(2100);
   assert.equal(S("k").el.dataset.role, "coordinator");
+  // ---- folder tags + title ----
+  const where = (id) => S(id).el.querySelector(".where");
+  sendAs("f1", { event: "SessionStart", cwd: "/home/u/proj-a" }); advance(2100);
+  assert.equal(ctx.document.title.startsWith("Claw'd Studio"), true);
+  sendAs("f2", { event: "PreToolUse", tool: "read", cwd: "/home/u/proj-b/" });
+  advance(2100);
+  assert.equal(where("f1").hidden, false); assert.equal(where("f2").textContent, "proj-b");
+  assert.equal(ctx.document.getElementById("playfield").dataset.multi, "1");
+  assert.ok(/\(\d+ working\)/.test(ctx.document.title), ctx.document.title);
+  sendAs("f2", { event: "Notification", ntype: "permission_prompt" });
+  assert.equal(ctx.document.title, "Claw'd Studio · ! needs you");
+  sendAs("f2", { event: "SessionEnd" }); advance(2100);
+  sendAs("f1", { event: "Stop" });
   // ---- chat ----
   sendAs("a", { event: "SessionStart", pid: 111, name: "proj-aa", role: "coder" });
   sendAs("b", { event: "SessionStart", pid: 222, name: "proj-bb", role: "reviewer" });

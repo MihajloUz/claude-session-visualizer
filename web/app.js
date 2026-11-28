@@ -68,7 +68,8 @@ function makeEl(s) {
   const el = document.createElement("div");
   el.className = "mascot";
   el.dataset.session = s.id;
-  el.innerHTML = '<div class="body"></div><div class="bubble"></div><div class="label"></div>';
+  el.innerHTML = '<div class="body"></div><div class="bubble"></div><div class="label"></div>' +
+    '<div class="where" hidden></div>';   // folder tag, shown only when several folders are active
   field.appendChild(el);
   return el;
 }
@@ -101,6 +102,9 @@ function render(s) {
     el.style.removeProperty("--chat-x");
     el.style.removeProperty("--chat-y");
   }
+  const where = el.querySelector(".where");
+  const folder = base(s.cwd || "");
+  if (where.textContent !== folder) where.textContent = folder;
   const text = s.quip || s.puff || s.say || s.bubble;
   const b = el.querySelector(".bubble");
   if (b.textContent !== text) b.textContent = text;
@@ -140,9 +144,10 @@ function later(s, name, ms, fn) {
   clearTimeout(s.timers[name]);
   s.timers[name] = setTimeout(() => {
     delete s.timers[name];
-    if (!sessions.has(s.id)) return;
+    if (!sessions.has(s.id)) { chrome(); return; }
     fn();
     render(s);
+    chrome();
   }, ms);
 }
 
@@ -194,6 +199,7 @@ function handle(ev) {
   const cur = (s.state === "arriving" ? s.pending : s.state) || "idle";
   if (ev.event === "Notification" && !isAsk(ev, cur)) { render(s); return; }  // e.g. idle reminder
   if (cur === "sleeping") enter(s, "idle");
+  if (typeof ev.cwd === "string" && ev.cwd) s.cwd = ev.cwd;
 
   switch (ev.event) {
     case "SessionStart":
@@ -243,6 +249,20 @@ function handle(ev) {
       break;
   }
   render(s);
+  if (live) chrome();
+}
+
+// Page-level bits: folder tags when sessions span several cwds, and a live tab title.
+const TITLE = "Claw'd Studio";
+function chrome() {
+  const all = [...sessions.values()].filter((s) => s.state !== "leaving");
+  const multi = new Set(all.map((s) => s.cwd).filter(Boolean)).size > 1;
+  if (multi) field.dataset.multi = "1"; else delete field.dataset.multi;
+  for (const s of all) { const w = s.el.querySelector(".where"); if (w.hidden !== !multi) w.hidden = !multi; }
+  const asking = all.filter((s) => s.state === "asking").length;
+  const working = all.filter((s) => s.state === "working").length;
+  const t = asking ? TITLE + " · ! needs you" : working ? `${TITLE} (${working} working)` : TITLE + " · agent playfield";
+  if (document.title !== t) document.title = t;
 }
 
 // Timers derive from event ts (s.lastTs), so replayed history lands in the right state.
@@ -262,6 +282,7 @@ function tick() {
     if (s.state !== "sleeping" && quiet > SLEEP_MS) { s.inflight = 0; enter(s, "sleeping"); changed = true; }
     if (changed) render(s);
   }
+  chrome();
 }
 
 // ---------- agent-to-agent chat ----------

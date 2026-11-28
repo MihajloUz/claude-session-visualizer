@@ -41,23 +41,53 @@ The last claim wins. Known roles get their own crab and home spot:
 `docs` · `security` · `devops` · `coordinator`
 
 Any other word (`echo agentviz-role=intern`) gives a plain crab on the visitor bench with that word as its
-label. A session that never claims a role is a plain crab too.
+label. A session that never claims a role is a plain crab too. A role word is 2–21 characters of `a-z`, `0-9`
+and `-`, starting with a letter. Anything else (like `QA`) is silently ignored.
 
 ## What gets logged, and what never does
 
-Each hook event becomes one short line: time, session id, event, tool kind, a short target, role, and the
-session's working directory.
+Each hook event becomes one JSON line with only these fields:
 
-- **Targets are minimal:** a file path, a search pattern, the command name only (`git commit`, `pytest`:
-  never its arguments), the host of a fetched URL, or a subagent's description. Anything that looks odd
-  is logged as plain `bash`.
-- **Chat:** a SendMessage logs who it went to and its `summary`, filtered down to plain words. Anything
-  else in the summary becomes `…`. The message body is never read.
-- **Never logged:** file contents, diffs, prompts, Bash arguments, URL paths or query strings, environment
-  variables.
+| field | what it is |
+|---|---|
+| `ts`, `session`, `event` | time (ms), Claude Code session id, hook event name |
+| `tool`, `tool_name` | tool kind (`read`/`edit`/`bash`/`web`/`agent`/`chat`/`other`) and the tool's name |
+| `target` | a short hint of what the tool is working on (see below) |
+| `ok` | `false` on `PostToolUseFailure` |
+| `ntype` | the kind of notification (e.g. `permission_prompt`) |
+| `say`, `to` | for SendMessage only: the filtered summary and the recipient (pid or session name) |
+| `pid` | the Claude Code process id |
+| `name` | the session's name, read from `~/.claude/sessions/<pid>.json`, only when that file's sessionId matches |
+| `role` | the role this session claimed |
+| `cwd` | the session's working directory |
 
-The log and role files stay on your machine (`agentviz/events.jsonl`, `agentviz/roles/`, both
-git-ignored). The server only listens on 127.0.0.1 and rejects requests from other hostnames.
+**Targets:** a file path (relative inside the project, absolute outside it), a Grep/Glob pattern, the full
+WebSearch query (text you or the agent wrote), the host of a fetched URL, or a subagent's description. For
+Bash it's the command name, plus, for a few tools, a known subcommand, script name or make target
+(`git commit`, `python3 server.py`, `make test`). Never other arguments. Anything that looks odd is logged
+as plain `bash`.
+
+**Chat:** a SendMessage logs who it went to and its `summary`, filtered down to plain words. Anything else
+in the summary becomes `…`. The message body is never read.
+
+**Never logged:** file contents, diffs, prompts, Bash arguments, URL paths or query strings, notification
+messages, tool output/responses, the transcript path, environment variables.
+
+The log and role files stay on your machine (`agentviz/events.jsonl`, `agentviz/roles/`, both git-ignored).
+The server binds to 127.0.0.1 by default (`--host` changes that) and rejects requests whose Host isn't
+`127.0.0.1` or `localhost`.
+
+## Other folders
+
+Sessions in other projects can join the same room. Their hooks point at this checkout's `log.py`, so
+everything lands in this one log, and each crab gets a small folder tag when more than one folder is active.
+
+```sh
+python3 agentviz/install.py --project ~/code/other-repo     # merges into its .claude/settings.json (backed up first)
+python3 agentviz/install.py --project ~/code/other-repo --uninstall
+python3 agentviz/install.py --user                          # every folder: only PRINTS the block for ~/.claude/settings.json
+python3 agentviz/install.py --user --write                  # ...and this actually writes it
+```
 
 ## Reset
 
