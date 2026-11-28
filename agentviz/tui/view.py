@@ -34,6 +34,8 @@ class UI:
         self.input_note = ""         # e.g. "relative to /launch/cwd"
         self.confirm = ""            # question text
         self.message = ("", "ui_text")
+        self.toast = None            # (text, colour name, until_ms)
+        self.input_title = "Add folder"
         self.emoji_ok = True
         self.positions = {}          # sid -> [x%, y%] (tweened, for walking)
         self.last_frame_t = None
@@ -202,7 +204,7 @@ def _basename(p):
     return parts[-1] if parts else (p or "/")
 
 
-HINTS = [("S", "folders"), ("←→", "select"), ("⏎", "details"), ("N", "needs you"), ("F", "feed"),
+HINTS = [("S", "folders"), ("←→", "select"), ("⏎", "details"), ("J", "jump"), ("P", "prompt"), ("N", "needs you"), ("F", "feed"),
          ("C", "chats"), ("T", "theme"), ("?", "help"), ("Q", "quit")]
 
 
@@ -213,6 +215,8 @@ def _hints(sc, ui, C, cols, y):
         badges.append((" PAUSED%s " % (" · %d new" % ui.missed if ui.missed else ""), C["ui_bar_bg"], C["ui_select"]))
     if not ui.motion:
         badges.append((" MOTION OFF ", C["ui_dim"], bg))
+    if ui.toast and ui.toast[2] > _time.time() * 1000:
+        badges.insert(0, (" " + T.clip(ui.toast[0], max(10, cols // 2)) + " ", C.get(ui.toast[1], C["ui_text"]), bg))
     bw = sum(T.width(b[0]) + 1 for b in badges)
     x, limit = 2, cols - 2 - bw
     items = HINTS if cols >= 70 else [("?", "help")]
@@ -481,6 +485,7 @@ def _modal_box(sc, C, cols, rows, w, h, title, footer=None):
 
 HELP = [("Moving around", [("← → h l", "select previous / next crab"), ("Tab", "next crab"), ("N", "next crab that needs you"),
                            ("Enter", "details for the selected crab")]),
+        ("herdr", [("J", "jump to the crab's pane"), ("P", "prompt the crab (asks first)")]),
         ("Views", [("S", "pick the folder to watch"), ("F", "activity feed"), ("C", "chat history"),
                    ("T", "theme: auto, dark, light"), ("M", "motion on / off"), ("Space", "pause / resume")]),
         ("", [("Esc", "close"), ("Q", "quit")])]
@@ -565,7 +570,7 @@ def _picker(sc, model, art, ui, C, cols, rows):
 
 
 def _input(sc, model, art, ui, C, cols, rows):
-    x, y, w, h = _modal_box(sc, C, cols, rows, 70, 7, "Add folder", "Tab complete  ⏎ next  Esc cancel")
+    x, y, w, h = _modal_box(sc, C, cols, rows, 70, 7, ui.input_title, "⏎ review  Esc cancel")
     bg = C["ui_modal_bg"]
     sc.text(x + 2, y + 1, ui.input_note, C["ui_dim"], bg, maxw=w - 4)
     field = w - 4

@@ -17,6 +17,7 @@ import time
 import traceback
 import tty
 
+from . import herdr
 from . import model as M
 from . import view as V
 from .art import Art, layout_for
@@ -216,6 +217,11 @@ class App:
         self.dirty = True
         self.last_key = None
         self.running = True
+        self.say_to = None
+
+    def toast(self, msg, ok):
+        self.ui.toast = (msg, "ui_ok" if ok else "ui_err", M.now_ms() + 4000)
+        self.dirty = True
 
     # -------------------------------------------------------------- events
     def load(self):
@@ -273,6 +279,30 @@ class App:
             elif k in ("q", "Q"):
                 self.running = False
             return
+        if ui.modal == "input":
+            if k == "esc":
+                ui.modal = None
+            elif k == "backspace":
+                ui.input = ui.input[:-1]
+            elif k == "enter":
+                if ui.input.strip():
+                    s = self.model.sessions.get(self.say_to)
+                    who = s.shown_label if s else "this crab"
+                    ui.confirm = "Send to %s: \"%s\" ?" % (who, herdr.clean_prompt(ui.input).strip())
+                    ui.modal = "confirm"
+            elif k == "space":
+                ui.input += " "
+            elif len(k) == 1 and k.isprintable() and len(ui.input) < 2000:
+                ui.input += k
+            return
+        if ui.modal == "confirm":
+            ui.modal = None
+            if k in ("y", "Y"):
+                ok, msg = herdr.prompt(self.say_to, ui.input)
+                self.toast(msg, ok)
+            else:
+                self.toast("not sent", True)
+            return
         if ui.modal:
             if k in ("q", "Q") and ui.modal != "input":
                 self.running = False
@@ -315,6 +345,27 @@ class App:
                 for ev in self.buffer:
                     self.model.handle(ev)
                 self.buffer, ui.missed = [], 0
+        elif k in ("j", "J"):
+            if not ui.selected:
+                self.toast("no crab selected", False)
+            else:
+                ok, msg = herdr.focus(ui.selected)
+                self.toast(msg, ok)
+        elif k in ("p", "P"):
+            s = self.model.sessions.get(ui.selected) if ui.selected else None
+            if ui.paused:
+                self.toast("resume (Space) before prompting a crab", False)
+            elif not s:
+                self.toast("no crab selected", False)
+            else:
+                pane, why = herdr.pane_for(s.id)
+                if not pane:
+                    self.toast(why, False)
+                else:
+                    self.say_to = s.id
+                    ui.input, ui.input_title = "", "Say to " + s.shown_label
+                    ui.input_note = "Typed into its Claude Code prompt as if you typed it there.  Enter: review  Esc: cancel"
+                    ui.modal = "input"
         elif k == "esc":
             ui.panel = None
 
