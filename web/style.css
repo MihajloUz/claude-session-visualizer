@@ -79,6 +79,7 @@ body { display: grid; place-items: center; min-height: 100vh; font-family: var(-
 .mascot[data-role="joker"]      { --home-x: 59.375; --home-y: 96.296; }
 .mascot[data-role="plain"]      { --home-x: 73.958; --home-y: 96.296; }
 .mascot[data-role="security"]   { --home-x: 94.792; --home-y: 83.333; }
+.mascot[data-role="coordinator"] { --home-x: 52.083; --home-y: 81.481; }
 
 /* duplicates share the home, offset by whole pixels (slot 1 / absent = the home itself) */
 .mascot[data-slot="2"] { --dx: 6.25;  --dy: 3.704; }
