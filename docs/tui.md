@@ -182,3 +182,14 @@ The user wants to pile a bunch of agents into one split tmux window and talk to 
 In tabs mode, J = `select-window` to that agent's window. Inside an existing tmux session (`$TMUX` set), all windows are added to the current session.
 Never assume window or pane indices (the user has base-index 1): target by window_id `@N` / pane_id `%N` captured with `-P -F`, or by name. Tests use a private tmux socket (`-L`) with base-index 1.
 Layouts: `top` (default, split panes), `left` (split panes), `tabs` (a window per agent). crew.json may store `"layout"` too.
+
+## v1.3: herdr instead of tmux (user decision)
+The user runs herdr (`~/.local/bin/herdr`, v0.9.5, socket API + CLI). **herdr replaces tmux** for the crew/J features. Learn the API with `herdr --skill`.
+- **Mapping:** `herdr agent list` (JSON) gives `agent_session.value` == the Claude `session_id` we log, plus `pane_id`, `tab_id`, `workspace_id`, `agent_status`.
+  Map crab → herdr agent by session_id. No pid walk is needed. Cache it with a ~3s TTL. Every call is an argv subprocess with a 2s timeout and is skipped if herdr is absent.
+- **J**: `herdr agent focus <pane_id>` for the selected crab. If herdr is absent or the crab is unmapped, show a toast.
+- **P (prompt)**: a one-line input "Say to <role>:" → confirm → `herdr agent prompt <pane_id> <text>` (argv, the text as one arg). It's the user's own words into
+  that agent's input, exactly like typing there. Disabled while paused. Sanitize the echo in the UI only. The text is sent as typed (minus controls/newlines).
+- **crew**: `visual-claude crew [DIR] --roles …` → a herdr workspace (or a tab in the current one) with a pane running `visual-claude --folder DIR` plus one pane per role.
+  Each gets `herdr agent start` for claude with the role intro prompt (same rules as v1.2.1: validated role, basename only, no bypass flags). Target by herdr ids, never indices.
+- tmux support is dropped from scope.
