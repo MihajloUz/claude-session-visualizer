@@ -270,12 +270,16 @@ def apply(path, label, uninstall, do_write, force, is_user):
 
 def cmd_list():
     d = installs()
-    if not d:
-        print("no installs recorded (this checkout's own .claude/settings.json is set up separately)")
+    # This checkout's own hooks are set up by hand (not via install.py), so they aren't in the registry.
+    own = [p for p in map(resolve, project_files(REPO)) if p not in d and has_ours(peek(p))]
+    if not d and not own:
+        print("no installs found")
         return 0
+    for p in own:
+        print("%-16s  %s   (this checkout, set up by hand)" % ("-", p))
     for path, info in sorted(d.items()):
         live = has_ours(peek(path))
-        print("%s  %s%s" % (info.get("since", "?"), path, "" if live else "   (hooks no longer there)"))
+        print("%-16s  %s%s" % (info.get("since", "?"), path, "" if live else "   (hooks no longer there)"))
     return 0
 
 

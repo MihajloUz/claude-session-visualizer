@@ -270,7 +270,7 @@ class Uninstall(Base):
         self.run_install("--uninstall", "--all")
         self.assertEqual(self.ours(self.load()), {})
         self.assertEqual(self.registry(), {})
-        self.assertIn("no installs", self.run_install("--list").stdout)
+        self.assertIn("no installs found", self.run_install("--list").stdout)
         self.assertIn("no recorded installs", self.run_install("--uninstall", "--all").stdout)
 
     def test_all_needs_uninstall(self):
@@ -309,6 +309,32 @@ class Duplicates(Base):
         self.write({"hooks": {"Stop": [{"hooks": [{"type": "command",
                    "command": "/x/agentviz/log.py"}]}]}}, p=self.user_path())
         self.run_install("--project", self.proj, "--uninstall")
+
+
+class OwnCheckout(Base):
+    """This checkout's own hooks live in its .claude/settings.json, installed by hand (no registry entry)."""
+    def setUp(self):
+        super().setUp()
+        self.write({"hooks": {ev: [{"hooks": [{"type": "command", "command":
+                   'python3 -S "$CLAUDE_PROJECT_DIR/agentviz/log.py" 2>/dev/null || true', "timeout": 5}]}]
+                   for ev in EVENTS}}, p=self.path(self.repo, "settings.json"))
+
+    def test_list_shows_hand_installed_hooks(self):
+        r = self.run_install("--list")
+        self.assertIn(os.path.realpath(self.path(self.repo, "settings.json")), r.stdout)
+        self.assertIn("set up by hand", r.stdout)
+
+    def test_installing_into_the_checkout_itself_is_refused(self):
+        r = self.run_install("--project", self.repo, ok=False)
+        self.assertEqual(r.returncode, 3)
+        self.assertIn("settings.json", r.stderr)
+        self.assertFalse(os.path.exists(self.path(self.repo)))       # no settings.local.json written
+        r = self.run_install("--project", ok=False, cwd=self.repo)     # same via cwd default
+        self.assertEqual(r.returncode, 3)
+
+    def test_uninstall_all_leaves_hand_installed_hooks(self):
+        self.run_install("--uninstall", "--all")
+        self.assertEqual(sorted(self.ours(self.load(self.path(self.repo, "settings.json")))), sorted(EVENTS))
 
 
 class User(Base):
