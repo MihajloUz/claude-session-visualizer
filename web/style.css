@@ -1,349 +1,352 @@
-/* Agent Activity Visualizer: layout + mascot states.
-   Playfield is a fixed 16:9 box; everything inside is sized in container units (cqw/cqh),
-   so it scales as one piece. Home spots are percentages of the playfield (feet position). */
+/* Agent Activity Visualizer: pixel-art layout + crab states.
+   The playfield is a fixed 16:9 box on a 192x108 logical-pixel grid (see playfield.svg). One logical pixel
+   is --px (0.5208cqw). All motion is stepped (steps()) and moves in whole pixels; no easing, no blur.
+   Mascot art is 20x16 pixels (Claw'd on a 12x8 grid + accessories); its box is anchored by the feet. */
 
 :root {
-  --page: #efe3cf;
-  --ink: #2a2540;
-  --bubble-bg: #fffdf7;
-  --bubble-fg: #3a3350;
-  --bubble-line: #d8c8aa;
-  --label-bg: rgba(255, 252, 244, .82);
-  --label-fg: #5a4a3a;
-  --ask: #ff6b3d;
-  --ok: #37b679;
+  --page: #f1dfc0;
+  --ink: #14141c;
+  --bubble-bg: #fff8ea;
+  --bubble-fg: #3d2b1f;
+  --bubble-line: #3d2b1f;
+  --label-bg: #fff8ea;
+  --label-fg: #3d2b1f;
+  --ask: #ff5a2c;
+  --font: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #1a1730;
-    --bubble-bg: #3a3560;
-    --bubble-fg: #f1eeff;
-    --bubble-line: #5a5490;
-    --label-bg: rgba(36, 32, 62, .78);
-    --label-fg: #d9d4f5;
-    --ask: #ff8157;
+    --page: #2e2b4d;
+    --bubble-bg: #dedacb;
+    --bubble-fg: #100d1e;
+    --bubble-line: #100d1e;
+    --label-bg: #dedacb;
+    --label-fg: #100d1e;
+    --ask: #ff7a4d;
   }
 }
 
 html, body { margin: 0; min-height: 100%; background: var(--page); }
-body { display: grid; place-items: center; min-height: 100vh; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { display: grid; place-items: center; min-height: 100vh; font-family: var(--font); }
+#status { color: var(--label-fg); z-index: 1000; font-family: var(--font); }
 
 /* ---------- playfield ---------- */
 #playfield {
-  --door-x: 96; --door-y: 73;
+  --px: .5208333cqw;                 /* one logical pixel */
+  --door-x: 95.3; --door-y: 61.1;
   position: relative;
   width: min(100vw, calc(100vh * 16 / 9));
   aspect-ratio: 16 / 9;
   container-type: size;
   overflow: hidden;
   background: url("playfield.svg") center / 100% 100% no-repeat;
+  image-rendering: pixelated;
   user-select: none;
+  /* neutralise the placeholder flex layout in index.html */
+  display: block; padding: 0; gap: 0; min-height: 0; box-sizing: content-box; margin: 0;
 }
 
-/* ---------- mascot box ---------- */
+/* ---------- mascot box: 20x16 pixels, anchored at the feet ---------- */
 .mascot {
-  --size: 10.5;              /* width in cqw */
-  --home-x: 50; --home-y: 75;
+  --size: 10.4166667;                /* 20 px in cqw */
+  --home-x: 50; --home-y: 67;
   --dx: 0; --dy: 0;
-  --b: #6aa9e0; --d: #4b86bd; --l: #cfe6fb; --a: #ffc94d; --s: #ffe3c8;
   position: absolute;
   left: calc(var(--home-x) * 1% + var(--dx) * 1cqw);
   top: calc(var(--home-y) * 1% + var(--dy) * 1cqh);
   width: calc(var(--size) * 1cqw);
-  aspect-ratio: 1;
+  aspect-ratio: 20 / 16;
   transform: translate(-50%, -100%);
   z-index: calc(var(--home-y) + var(--dy));
   pointer-events: none;
-  transition: opacity .4s ease;
+  text-align: initial;
+  transition: left 1.6s steps(20, end), top 1.6s steps(20, end), opacity .4s steps(4, end);
 }
-.mascot .body { position: absolute; inset: 0; }
+.mascot[data-state="arriving"] { opacity: 1; }
+.mascot .body { position: absolute; inset: 0; width: auto; height: auto; margin: 0; outline: none; }
 .mascot .body svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
-/* homes (feet position, % of playfield) */
-.mascot[data-role="coder"]    { --home-x: 19; --home-y: 76; }
-.mascot[data-role="reviewer"] { --home-x: 40; --home-y: 75; }
-.mascot[data-role="designer"] { --home-x: 55; --home-y: 76; }
-.mascot[data-role="joker"]    { --home-x: 47; --home-y: 93; }
-.mascot[data-role="guest"]    { --home-x: 75; --home-y: 74; --size: 9; }
+/* homes: feet position in % of the playfield (logical px / grid size). back row y=72, front row y=104 */
+.mascot[data-role="coder"]      { --home-x: 8.333;  --home-y: 66.667; }
+.mascot[data-role="planner"]    { --home-x: 22.917; --home-y: 66.667; }
+.mascot[data-role="researcher"] { --home-x: 37.5;   --home-y: 66.667; }
+.mascot[data-role="reviewer"]   { --home-x: 52.083; --home-y: 66.667; }
+.mascot[data-role="docs"]       { --home-x: 66.667; --home-y: 66.667; }
+.mascot[data-role="designer"]   { --home-x: 81.25;  --home-y: 66.667; }
+.mascot[data-role="tester"]     { --home-x: 15.625; --home-y: 96.296; }
+.mascot[data-role="debugger"]   { --home-x: 30.208; --home-y: 96.296; }
+.mascot[data-role="devops"]     { --home-x: 44.792; --home-y: 96.296; }
+.mascot[data-role="joker"]      { --home-x: 59.375; --home-y: 96.296; }
+.mascot[data-role="plain"]      { --home-x: 73.958; --home-y: 96.296; }
+.mascot[data-role="security"]   { --home-x: 94.792; --home-y: 83.333; }
 
-/* duplicates share the home with an offset */
-.mascot[data-slot="2"] { --dx: 6.2;  --dy: 2.2; }
-.mascot[data-slot="3"] { --dx: -6.2; --dy: 2.2; }
-.mascot[data-slot="4"] { --dx: 12.4; --dy: 4; }
-.mascot[data-slot="5"] { --dx: -12.4; --dy: 4; }
-/* guests: numbered seats on the bench (slot 1 is the default seat) */
-.mascot[data-role="guest"][data-slot="2"] { --dx: 7.5;  --dy: 0; }
-.mascot[data-role="guest"][data-slot="3"] { --dx: 15;   --dy: 0; }
-.mascot[data-role="guest"][data-slot="4"] { --dx: -7.5; --dy: 0; }
-.mascot[data-role="guest"][data-slot="5"] { --dx: 22.5; --dy: 0; }
-.mascot[data-role="guest"][data-slot="6"] { --dx: -15;  --dy: 0; }
+/* duplicates share the home, offset by whole pixels (slot 1 / absent = the home itself) */
+.mascot[data-slot="2"] { --dx: 6.25;  --dy: 3.704; }
+.mascot[data-slot="3"] { --dx: -6.25; --dy: 3.704; }
+.mascot[data-slot="4"] { --dx: 12.5;  --dy: 7.407; }
+.mascot[data-slot="5"] { --dx: -12.5; --dy: 7.407; }
+/* plain crabs: numbered seats along the visitor bench (12 px apart) */
+.mascot[data-role="plain"][data-slot="2"] { --dx: 6.25;  --dy: 0; }
+.mascot[data-role="plain"][data-slot="3"] { --dx: 12.5;  --dy: 0; }
+.mascot[data-role="plain"][data-slot="4"] { --dx: -6.25; --dy: 0; }
+.mascot[data-role="plain"][data-slot="5"] { --dx: 18.75; --dy: 0; }
+.mascot[data-role="plain"][data-slot="6"] { --dx: -12.5; --dy: 0; }
 
-/* role palettes */
-.mascot[data-role="coder"]    { --b: #6aa9e0; --d: #4b86bd; --l: #cfe6fb; --a: #ffc94d; --s: #ffe3c8; }
-.mascot[data-role="reviewer"] { --b: #b98e68; --d: #94704f; --l: #f3e5c8; --a: #f29a2e; --s: #ffe3c8; }
-.mascot[data-role="designer"] { --b: #f4a6c0; --d: #d77f9e; --l: #fff6ee; --a: #e8505b; --s: #ffd9c0; }
-.mascot[data-role="joker"]    { --b: #a98be8; --d: #8566cc; --l: #ffe3b8; --a: #ffd24d; --s: #ffe3c8; }
-.mascot[data-role="guest"]    { --b: #cfd6e6; --d: #aab3cc; --l: #ffffff; --a: #8fa0c8; --s: #ffffff; }
-@media (prefers-color-scheme: dark) {
-  .mascot[data-role="coder"]    { --b: #5f9ad3; --d: #447bb0; }
-  .mascot[data-role="reviewer"] { --b: #b08560; --d: #8d6a4b; --l: #ecdcbb; }
-  .mascot[data-role="designer"] { --b: #e697b2; --d: #c97493; --l: #f6ebe2; }
-  .mascot[data-role="joker"]    { --b: #9c7fe0; --d: #7a5bc0; }
-  .mascot[data-role="guest"]    { --b: #b9c1d8; --d: #98a2bf; --l: #eef0fa; }
-}
-.mascot svg .b { fill: var(--b); }
-.mascot svg .d { fill: var(--d); }
-.mascot svg .l { fill: var(--l); }
-.mascot svg .a { fill: var(--a); }
-.mascot svg .s { fill: var(--s); }
-
-/* ---------- bubble + label ---------- */
+/* ---------- bubble (status) + label: square, pixel-edged, monospace ---------- */
 .mascot .bubble {
-  position: absolute; left: 50%; bottom: 96%;
-  transform: translateX(-50%) translateY(4%);
-  width: max-content; max-width: calc(var(--size) * 2.1cqw);
-  padding: .35cqw .85cqw;
-  border-radius: 1cqw;
+  position: absolute; left: 50%; bottom: calc(100% + var(--px) * 1.5);
+  transform: translateX(-50%);
+  width: max-content; max-width: calc(var(--px) * 40);
+  box-sizing: border-box;
+  padding: calc(var(--px) * .6) calc(var(--px) * 1.2);
   background: var(--bubble-bg); color: var(--bubble-fg);
-  border: .15cqw solid var(--bubble-line);
-  font-size: clamp(9px, 1.05cqw, 20px); line-height: 1.25; text-align: center;
-  box-shadow: 0 .3cqw .8cqw rgba(0, 0, 0, .12);
-  opacity: 0; transition: opacity .35s ease, transform .35s ease;
-  overflow-wrap: anywhere; white-space: normal;
+  border: var(--px) solid var(--bubble-line); border-radius: 0;
+  box-shadow: var(--px) var(--px) 0 var(--bubble-line);
+  font: 700 clamp(8px, 1.05cqw, 20px) / 1.2 var(--font);
+  text-align: center; white-space: normal; overflow: visible; overflow-wrap: anywhere; min-height: 0;
+  opacity: 0;
 }
+/* one-step pixel tail */
 .mascot .bubble::after {
-  content: ""; position: absolute; left: 50%; top: 100%; margin-left: -.45cqw;
-  border: .45cqw solid transparent; border-top-color: var(--bubble-bg);
+  content: ""; position: absolute; left: 50%; top: 100%;
+  width: calc(var(--px) * 2); height: var(--px);
+  margin-left: calc(var(--px) * -1); margin-top: calc(var(--px) * -1);
+  background: var(--bubble-bg);
+  border-left: var(--px) solid var(--bubble-line); border-right: var(--px) solid var(--bubble-line);
+  box-shadow: 0 var(--px) 0 var(--bubble-line);
+  box-sizing: content-box;
 }
 .mascot .bubble:empty { display: none; }
-.mascot:is([data-state="working"], [data-state="thinking"], [data-state="asking"], [data-state="waiting"], [data-state="idle"]) .bubble {
-  opacity: 1; transform: translateX(-50%);
-}
-.mascot[data-state="asking"] .bubble {
-  background: var(--ask); color: #fff; border-color: #fff; font-weight: 700;
-  box-shadow: 0 0 0 .25cqw color-mix(in srgb, var(--ask) 35%, transparent), 0 .4cqw 1.2cqw rgba(0, 0, 0, .25);
-}
-.mascot[data-state="asking"] .bubble::after { border-top-color: var(--ask); }
+.mascot:is([data-state="working"], [data-state="thinking"], [data-state="asking"], [data-state="waiting"], [data-state="idle"]) .bubble { opacity: 1; }
+
 .mascot .label {
-  position: absolute; left: 50%; top: 100%; transform: translate(-50%, -4%);
-  padding: .15cqw .8cqw; border-radius: 99px;
+  position: absolute; left: 50%; top: 100%; transform: translate(-50%, calc(var(--px) * 1));
+  padding: calc(var(--px) * .2) calc(var(--px) * 1);
   background: var(--label-bg); color: var(--label-fg);
-  font-size: clamp(8px, .95cqw, 18px); font-weight: 600; letter-spacing: .02em; white-space: nowrap;
+  border: calc(var(--px) * .5) solid var(--bubble-line);
+  font: 700 clamp(7px, .95cqw, 18px) / 1.2 var(--font); letter-spacing: 0; white-space: nowrap;
+  max-width: calc(var(--px) * 14); overflow: hidden; text-overflow: ellipsis; box-sizing: border-box;
 }
 
-/* ---------- parts: static baseline ---------- */
-.mascot svg .prop, .mascot svg .fx { opacity: 0; transition: opacity .3s ease; }
-.mascot svg .figure { transform-box: view-box; transform-origin: 50px 96px; }
-.mascot svg .eyes, .mascot svg .head, .mascot svg .arm, .mascot svg .magnifier, .mascot svg .brush { transition: rotate .4s ease, translate .4s ease, scale .3s ease; }
-.mascot svg .eyes { animation: blink 5.5s infinite; }
-.mascot[data-role="joker"] svg .eyes { animation-delay: -2s; }
-.mascot[data-role="designer"] svg .eyes { animation-delay: -3.4s; }
-.mascot[data-role="reviewer"] svg .eyes { animation-delay: -1.2s; animation-duration: 7s; }
-
-/* ---------- idle (default): slow breathing ---------- */
-.mascot svg .figure { animation: breathe 4.2s ease-in-out infinite; }
-.mascot[data-role="guest"] svg .figure { animation: float 3.6s ease-in-out infinite; }
-.mascot[data-role="joker"] svg .bells { transform-box: view-box; animation: none; }
-.mascot[data-role="joker"][data-state="idle"] svg .bell2 { animation: jingle 6s ease-in-out infinite; transform-origin: 50px 5px; }
-.mascot[data-role="coder"] svg .antenna { animation: glow 3s ease-in-out infinite; }
-.mascot[data-role="reviewer"] svg .magnifier { rotate: -8deg; }
-
-/* ---------- arriving: walk in from the door, hopping ---------- */
-.mascot[data-state="arriving"] {
-  animation: walk-in 2s cubic-bezier(.3, .6, .4, 1) both;
+/* ---------- asking: the loudest state ---------- */
+.mascot[data-state="asking"] { z-index: 200; }
+.mascot[data-state="asking"] .bubble {
+  background: var(--ask); color: #fff; border-color: var(--ink); box-shadow: var(--px) var(--px) 0 var(--ink);
+  animation: bl-slow 1s steps(1, end) infinite;
 }
-.mascot[data-state="arriving"] svg .figure { animation: hop .33s ease-in-out infinite; }
-.mascot[data-state="arriving"] svg .arm-r { animation: wave .5s ease-in-out infinite alternate; transform-origin: 80px 60px; }
-.mascot[data-state="arriving"] svg .fx-done { opacity: 0; }
+.mascot[data-state="asking"] .bubble::after { background: var(--ask); border-color: var(--ink); box-shadow: 0 var(--px) 0 var(--ink); }
+/* a flat orange pad under the feet that blinks */
+.mascot[data-state="asking"]::before {
+  content: ""; position: absolute; left: 50%; bottom: calc(var(--px) * -1.5); width: calc(var(--px) * 16); height: calc(var(--px) * 1);
+  transform: translateX(-50%); background: var(--ask); box-shadow: 0 calc(var(--px) * 1) 0 var(--ink);
+  animation: bl-slow .5s steps(1, end) infinite;
+}
 
-/* ---------- thinking: pondering ---------- */
-.mascot[data-state="thinking"] svg .figure { animation: breathe 5s ease-in-out infinite; }
-.mascot[data-state="thinking"] svg .head { rotate: -5deg; animation: ponder 6s ease-in-out infinite; }
-.mascot[data-state="thinking"] svg .eyes { translate: 2px -2px; }
-.mascot[data-state="thinking"] svg .arm-r { rotate: -28deg; }
+/* ---------- parts: baseline ---------- */
+.mascot svg .prop, .mascot svg .fx { opacity: 0; }
+.mascot svg .mouth, .mascot svg .eyes-shut { opacity: 0; }
+.mascot svg .mouth .m2 { opacity: 0; }
+.mascot svg .gear2, .mascot svg .g2 { opacity: 0; }
+.mascot svg .beam { opacity: .35; }
+.mascot svg .arm, .mascot svg .eyes, .mascot svg .figure, .mascot svg .legs > * { transform-box: view-box; }
+.mascot[data-face="left"] .body svg { scale: -1 1; }
+.mascot svg .eyes { animation: blink 4.6s steps(1, end) infinite; }
+.mascot[data-role="joker"] svg .eyes { animation-delay: -1.5s; }
+.mascot[data-role="designer"] svg .eyes { animation-delay: -2.7s; }
+.mascot[data-role="reviewer"] svg .eyes { animation-delay: -3.3s; animation-duration: 6s; }
+.mascot svg .figure { animation: bob 1.6s steps(1, end) infinite; }
+.mascot[data-role="joker"] svg .bells { animation: bl-slow 1.2s steps(1, end) infinite; }
+
+/* ---------- arriving / leaving: sideways scuttle, 2-frame walk cycle ---------- */
+.mascot[data-state="arriving"] { animation: walk-in 2s steps(26, end) both; }
+.mascot[data-state="leaving"] { animation: walk-out 2s steps(26, end) both; }
+.mascot:is([data-state="arriving"], [data-state="leaving"], [data-chat]) svg .figure { animation: scuttle .25s steps(1, end) infinite; }
+.mascot:is([data-state="arriving"], [data-state="leaving"], [data-chat]) svg .leg-a { animation: leg-a .25s steps(1, end) infinite; }
+.mascot:is([data-state="arriving"], [data-state="leaving"], [data-chat]) svg .leg-b { animation: leg-b .25s steps(1, end) infinite; }
+.mascot:is([data-state="arriving"], [data-state="leaving"]) svg .arm-r { animation: wave .5s steps(1, end) infinite; }
+.mascot[data-state="leaving"] svg .fx-done { opacity: 1; }
+.mascot[data-state="leaving"] .bubble { opacity: 0; }
+
+/* ---------- thinking ---------- */
 .mascot[data-state="thinking"] svg .fx-think { opacity: 1; }
-.mascot[data-state="thinking"] svg .t1 { animation: rise 2.4s ease-in-out infinite; }
-.mascot[data-state="thinking"] svg .t2 { animation: rise 2.4s ease-in-out .3s infinite; }
-.mascot[data-state="thinking"] svg .d1 { animation: dot 1.8s infinite; }
-.mascot[data-state="thinking"] svg .d2 { animation: dot 1.8s .3s infinite; }
-.mascot[data-state="thinking"] svg .d3 { animation: dot 1.8s .6s infinite; }
-.mascot[data-state="thinking"] svg .antenna { animation: glow 1.6s ease-in-out infinite; }
-.mascot[data-state="thinking"][data-role="reviewer"] svg .magnifier { rotate: -30deg; }
+.mascot[data-state="thinking"] svg .d1 { animation: dot 1.5s steps(1, end) infinite; }
+.mascot[data-state="thinking"] svg .d2 { animation: dot 1.5s steps(1, end) .5s infinite; }
+.mascot[data-state="thinking"] svg .d3 { animation: dot 1.5s steps(1, end) 1s infinite; }
+.mascot[data-state="thinking"] svg .eyes { animation: look 3s steps(1, end) infinite; }
+.mascot[data-state="thinking"] svg .arm-r { translate: 0 -1px; }
+.mascot[data-state="thinking"] svg .figure { animation: bob 2.4s steps(1, end) infinite; }
+.mascot[data-state="thinking"] svg .led, .mascot[data-state="thinking"] svg .beam { animation: bl-slow 1.2s steps(1, end) infinite; }
 
-/* ---------- working: tool-specific ---------- */
-.mascot[data-state="working"] svg .figure { animation: bounce 1.1s ease-in-out infinite; }
-.mascot[data-state="working"] svg .eyes { translate: 0 1.5px; }
-.mascot[data-state="working"] svg .prop { transition: opacity .25s ease; }
+/* ---------- working: tool props + stepped arm flapping ---------- */
+.mascot[data-state="working"] svg .arm-l { animation: flap .5s steps(1, end) infinite; }
+.mascot[data-state="working"] svg .arm-r { animation: flap .5s steps(1, end) .25s infinite; }
+.mascot[data-state="working"] svg .figure { animation: bob 1s steps(1, end) infinite; }
 .mascot[data-state="working"]:not([data-tool]) svg .prop-other,
 .mascot[data-state="working"][data-tool="other"] svg .prop-other,
 .mascot[data-state="working"][data-tool="read"]  svg .prop-read,
 .mascot[data-state="working"][data-tool="edit"]  svg .prop-edit,
 .mascot[data-state="working"][data-tool="bash"]  svg .prop-bash,
 .mascot[data-state="working"][data-tool="web"]   svg .prop-web,
-.mascot[data-state="working"][data-tool="agent"] svg .prop-agent { opacity: 1; }
+.mascot[data-state="working"][data-tool="agent"] svg .prop-agent,
+.mascot[data-state="working"][data-tool="chat"]  svg .prop-chat { opacity: 1; }
 
-/* read: lean over a book, pages turn, eyes scan */
-.mascot[data-state="working"][data-tool="read"] svg .figure { animation: lean-in 3s ease-in-out infinite; }
-.mascot[data-state="working"][data-tool="read"] svg .eyes { animation: scan 2.6s ease-in-out infinite; }
-.mascot[data-state="working"][data-tool="read"] svg .page { animation: flip 3.2s ease-in-out infinite; }
-.mascot[data-state="working"][data-tool="read"] svg .book { animation: bob 3s ease-in-out infinite; }
-.mascot[data-state="working"][data-tool="read"][data-role="reviewer"] svg .magnifier { animation: inspect 3.2s ease-in-out infinite; }
-.mascot[data-state="working"][data-tool="read"] svg .arm-l { rotate: 12deg; }
-.mascot[data-state="working"][data-tool="read"] svg .arm-r { rotate: -10deg; }
+/* read: still arms, eyes scan, pages turn */
+.mascot[data-state="working"][data-tool="read"] svg .arm-l, .mascot[data-state="working"][data-tool="read"] svg .arm-r { animation: none; translate: 0 0; }
+.mascot[data-state="working"][data-tool="read"] svg .eyes { animation: scan 2s steps(1, end) infinite; }
+.mascot[data-state="working"][data-tool="read"] svg .page { animation: bl-slow 1.8s steps(1, end) infinite; }
+.mascot[data-state="working"][data-tool="read"][data-role="reviewer"] svg .magnifier { animation: scan-y 1.6s steps(1, end) infinite; }
+.mascot[data-state="working"][data-tool="read"][data-role="researcher"] svg .scope { animation: scan-y 1.6s steps(1, end) infinite; }
+.mascot[data-state="working"][data-tool="read"][data-role="debugger"] svg .net { animation: scan 1.6s steps(1, end) infinite; }
+/* edit: right claw scribbles, pencil jitters, sparkles alternate */
+.mascot[data-state="working"][data-tool="edit"] svg .arm-r { animation: flap .2s steps(1, end) infinite; }
+.mascot[data-state="working"][data-tool="edit"] svg .pencil { animation: jit .2s steps(1, end) infinite; }
+.mascot[data-state="working"][data-tool="edit"] svg .sp1 { animation: bl-slow .8s steps(1, end) infinite; }
+.mascot[data-state="working"][data-tool="edit"] svg .sp2 { animation: bl-slow .8s steps(1, end) .4s infinite; }
+.mascot[data-state="working"][data-tool="edit"] svg :is(.brush, .quill) { animation: jit .2s steps(1, end) infinite; }
+/* bash: both claws typing, caret blinks */
+.mascot[data-state="working"][data-tool="bash"] svg .arm-l { animation: flap .2s steps(1, end) infinite; }
+.mascot[data-state="working"][data-tool="bash"] svg .arm-r { animation: flap .2s steps(1, end) .1s infinite; }
+.mascot[data-state="working"][data-tool="bash"] svg .caret { animation: bl-slow .8s steps(1, end) infinite; }
+.mascot[data-state="working"][data-tool="bash"] svg .keys { animation: bl-slow .4s steps(1, end) infinite; }
+.mascot[data-state="working"][data-tool="bash"][data-role="devops"] svg .wrench { animation: jit .3s steps(1, end) infinite; }
+/* web: eyes up at a turning globe */
+.mascot[data-state="working"][data-tool="web"] svg .eyes { translate: 0 -1px; }
+.mascot[data-state="working"][data-tool="web"] svg .g1 { animation: bl-slow 1.2s steps(1, end) infinite; }
+.mascot[data-state="working"][data-tool="web"] svg .g2 { animation: bl-slow-inv 1.2s steps(1, end) infinite; }
+/* agent: a little helper hops, claw points */
+.mascot[data-state="working"][data-tool="agent"] svg .buddy { animation: hop-buddy .6s steps(1, end) infinite; }
+.mascot[data-state="working"][data-tool="agent"] svg .arm-r { animation: none; translate: 0 -2px; }
+/* other: gear turns (2 frames) */
+.mascot[data-state="working"]:is([data-tool="other"], :not([data-tool])) svg .gear1 { animation: bl-slow .8s steps(1, end) infinite; }
+.mascot[data-state="working"]:is([data-tool="other"], :not([data-tool])) svg .gear2 { animation: bl-slow-inv .8s steps(1, end) infinite; }
+/* chat (SendMessage in flight): the letter bobs */
+.mascot[data-state="working"][data-tool="chat"] svg .env { animation: hop-buddy .6s steps(1, end) infinite; }
+.mascot[data-state="working"][data-role="debugger"] svg .beam { opacity: .7; }
 
-/* edit: scribbling pencil, sparkles */
-.mascot[data-state="working"][data-tool="edit"] svg .arm-r { animation: scribble .42s ease-in-out infinite alternate; transform-origin: 78px 62px; }
-.mascot[data-state="working"][data-tool="edit"] svg .pencil { animation: write .42s ease-in-out infinite alternate; }
-.mascot[data-state="working"][data-tool="edit"] svg .sp1 { animation: twinkle 1.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-.mascot[data-state="working"][data-tool="edit"] svg .sp2 { animation: twinkle 1.2s ease-in-out .5s infinite; transform-box: fill-box; transform-origin: center; }
-.mascot[data-state="working"][data-tool="edit"] svg .head { animation: nod 1.6s ease-in-out infinite; }
-.mascot[data-state="working"][data-tool="edit"][data-role="designer"] svg .brush { animation: paint .8s ease-in-out infinite alternate; }
+/* ---------- asking: loudest. Claws up and waving, hopping, "!" blinking ---------- */
+.mascot[data-state="asking"] svg .figure { animation: hop 1s steps(1, end) infinite; }
+.mascot[data-state="asking"] svg .arm { translate: 0 -2px; animation: wave .4s steps(1, end) infinite; }
+.mascot[data-state="asking"] svg .arm-l { animation-delay: .2s; }
+.mascot[data-state="asking"] svg .eyes { translate: 0 -1px; }
+.mascot[data-state="asking"] svg .fx-ask { opacity: 1; animation: bl-slow .6s steps(1, end) infinite; }
+.mascot[data-state="asking"] svg .beam { opacity: .8; }
 
-/* bash: both hands typing, caret blinking */
-.mascot[data-state="working"][data-tool="bash"] svg .figure { animation: type-bob .5s ease-in-out infinite; }
-.mascot[data-state="working"][data-tool="bash"] svg .arm-l { animation: typing .26s ease-in-out infinite alternate; }
-.mascot[data-state="working"][data-tool="bash"] svg .arm-r { animation: typing .26s ease-in-out .13s infinite alternate; }
-.mascot[data-state="working"][data-tool="bash"] svg .caret { animation: caret 1s steps(1) infinite; }
-.mascot[data-state="working"][data-tool="bash"] svg .out { animation: out 2.4s ease-in-out infinite; }
-.mascot[data-state="working"][data-tool="bash"] svg .keys { animation: keys .5s steps(2) infinite; }
-.mascot[data-state="working"][data-tool="bash"][data-role="coder"] svg .led { animation: caret .6s steps(1) infinite; }
-
-/* web: looks up at a spinning globe */
-.mascot[data-state="working"][data-tool="web"] svg .head { rotate: 6deg; }
-.mascot[data-state="working"][data-tool="web"] svg .eyes { translate: 2px -2.5px; }
-.mascot[data-state="working"][data-tool="web"] svg .globe { animation: bob 2.8s ease-in-out infinite; }
-.mascot[data-state="working"][data-tool="web"] svg .meridian { animation: spin-x 2.4s linear infinite; }
-.mascot[data-state="working"][data-tool="web"] svg .orbit { animation: dash 2s linear infinite; }
-
-/* agent: a helper buddy hops beside; mascot points */
-.mascot[data-state="working"][data-tool="agent"] svg .buddy { animation: hop-buddy 1s ease-in-out infinite; transform-origin: 88px 88px; }
-.mascot[data-state="working"][data-tool="agent"] svg .arm-r { rotate: -35deg; animation: point .9s ease-in-out infinite alternate; }
-
-/* other: a little gear turns */
-.mascot[data-state="working"][data-tool="other"] svg .gear,
-.mascot[data-state="working"]:not([data-tool]) svg .gear { animation: spin 3.2s linear infinite; transform-origin: 84px 28px; }
-
-/* ---------- asking: the loudest state ---------- */
-.mascot[data-state="asking"] { z-index: 200; }
-.mascot[data-state="asking"]::before {
-  content: ""; position: absolute; left: 50%; bottom: -4%; width: 150%; height: 30%;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--ask) 70%, transparent), transparent);
-  animation: halo 1.6s ease-in-out infinite;
-}
-.mascot[data-state="asking"] .body { animation: ask-pop 1.4s ease-in-out infinite; transform-origin: 50% 100%; filter: drop-shadow(0 0 .6cqw color-mix(in srgb, var(--ask) 60%, transparent)); }
-.mascot[data-state="asking"] svg .figure { animation: none; }
-.mascot[data-state="asking"] svg .arm-r { animation: wave .45s ease-in-out infinite alternate; transform-origin: 80px 60px; }
-.mascot[data-state="asking"] svg .eyes { translate: 0 -1px; scale: 1.1 1.15; }
-.mascot[data-state="asking"] svg .fx-ask { opacity: 1; }
-.mascot[data-state="asking"] svg .fx-ask .badge { animation: badge 1.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-.mascot[data-state="asking"] svg .fx-ask .ring { animation: ring 1.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
-.mascot[data-state="asking"][data-role="reviewer"] svg .magnifier { rotate: -40deg; }
-
-/* ---------- waiting: done, your turn (calm, content) ---------- */
-.mascot[data-state="waiting"] svg .fx-done { opacity: 1; animation: pop-in .5s cubic-bezier(.3, 1.6, .5, 1) both; transform-box: fill-box; transform-origin: center; }
-.mascot[data-state="waiting"] svg .arm-r { animation: wave-slow 4s ease-in-out infinite; transform-origin: 80px 60px; }
-.mascot[data-state="waiting"] svg .eyes { translate: 0 0; }
-.mascot[data-state="waiting"] svg .mouth { transform-box: fill-box; transform-origin: center; scale: 1.15; }
+/* ---------- waiting: finished, your turn ---------- */
+.mascot[data-state="waiting"] svg .fx-done { opacity: 1; }
+.mascot[data-state="waiting"] svg .arm-r { animation: wave-slow 2.4s steps(1, end) infinite; }
 
 /* ---------- sleeping ---------- */
-.mascot[data-state="sleeping"] { opacity: .8; }
-.mascot[data-state="sleeping"] .body { filter: saturate(.7) brightness(.95); }
-.mascot[data-state="sleeping"] svg .figure { animation: snooze 6s ease-in-out infinite; }
-.mascot[data-state="sleeping"] svg .eyes { animation: none; scale: 1 .12; }
-.mascot[data-state="sleeping"] svg .head { rotate: 9deg; translate: 1px 3px; }
-.mascot[data-state="sleeping"] svg .arm { rotate: 4deg; }
+.mascot[data-state="sleeping"] .body { opacity: .82; }
+.mascot[data-state="sleeping"] svg .eyes { opacity: 0; animation: none; }
+.mascot[data-state="sleeping"] svg .eyes-shut { opacity: 1; }
+.mascot[data-state="sleeping"] svg .arm { translate: 0 1px; }
+.mascot[data-state="sleeping"] svg .figure { animation: none; }
 .mascot[data-state="sleeping"] svg .fx-zzz { opacity: 1; }
-.mascot[data-state="sleeping"] svg .z1 { animation: zz 4s ease-in-out infinite; }
-.mascot[data-state="sleeping"] svg .z2 { animation: zz 4s ease-in-out 1.3s infinite; }
-.mascot[data-state="sleeping"] svg .z3 { animation: zz 4s ease-in-out 2.6s infinite; }
-.mascot[data-state="sleeping"] svg .antenna { animation: none; opacity: .5; }
+.mascot[data-state="sleeping"] svg .z1 { animation: z1 3s steps(1, end) infinite; }
+.mascot[data-state="sleeping"] svg .z2 { animation: z2 3s steps(1, end) infinite; }
+.mascot[data-state="sleeping"] svg .z3 { animation: z3 3s steps(1, end) infinite; }
+.mascot[data-state="sleeping"] svg .beam, .mascot[data-state="sleeping"] svg .led { animation: none; opacity: 0; }
 .mascot[data-state="sleeping"] .bubble { opacity: 0; }
 
-/* ---------- leaving: wave, then walk to the door ---------- */
-.mascot[data-state="leaving"] { animation: walk-out 2s cubic-bezier(.5, 0, .7, .5) both; }
-.mascot[data-state="leaving"] svg .figure { animation: hop .33s ease-in-out infinite; }
-.mascot[data-state="leaving"] svg .arm-r { animation: wave .5s ease-in-out infinite alternate; transform-origin: 80px 60px; }
-.mascot[data-state="leaving"] svg .fx-done { opacity: 1; }
-.mascot[data-state="leaving"] .bubble { opacity: 0; }
+/* ---------- failure flash ---------- */
+.mascot[data-fail="1"] svg .fx-fail { opacity: 1; }
+.mascot[data-fail="1"] svg .figure { animation: shake .3s steps(1, end) 4; }
 
-/* ---------- failure flash (only if the hook version reports it) ---------- */
-.mascot[data-fail="1"] svg .fx-fail { opacity: 1; animation: pop-in .35s cubic-bezier(.3, 1.6, .5, 1) both; transform-box: fill-box; transform-origin: center; }
-.mascot[data-fail="1"] svg .figure { animation: shake .5s ease-in-out 2; }
-.mascot[data-fail="1"] svg .eyes { scale: 1 .7; }
+/* ---------- joker: idle antics (a little dance) ---------- */
+.mascot[data-role="joker"][data-state="idle"] svg .figure { animation: dance 1.2s steps(1, end) infinite; }
+.mascot[data-role="joker"][data-state="idle"] svg .arm-l { animation: flap .6s steps(1, end) infinite; }
+.mascot[data-role="joker"][data-state="idle"] svg .arm-r { animation: flap .6s steps(1, end) .3s infinite; }
 
-/* ---------- joker extras: bells jingle while working, sways when idle ---------- */
-.mascot[data-role="joker"][data-state="working"] svg .bell1 { animation: jingle .7s ease-in-out infinite; transform-origin: 20px 9px; }
-.mascot[data-role="joker"][data-state="working"] svg .bell3 { animation: jingle .7s ease-in-out .2s infinite; transform-origin: 80px 9px; }
-.mascot[data-role="joker"][data-state="idle"] svg .head { animation: joker-sway 5.5s ease-in-out infinite; }
-.mascot[data-role="joker"][data-state="idle"] svg .arm-l { animation: juggle-l 1.7s ease-in-out infinite; transform-origin: 28px 62px; }
-.mascot[data-role="joker"][data-state="idle"] svg .arm-r { animation: juggle-r 1.7s ease-in-out .85s infinite; transform-origin: 72px 62px; }
+/* ---------- agent-to-agent chat ----------
+   app.js sets data-chat="talking|listening", data-face="left|right" and --chat-x/--chat-y (unitless %, feet anchor).
+   The crab scuttles there with the stepped left/top transition above. */
+.mascot[data-chat] {
+  left: calc(var(--chat-x) * 1%); top: calc(var(--chat-y) * 1%);
+  z-index: 150;
+}
+.mascot[data-chat] svg .eyes { translate: 0 0; }
+/* talking: claws gesture, mouth opens and closes */
+.mascot[data-chat="talking"] svg .mouth { opacity: 1; }
+.mascot[data-chat="talking"] svg .mouth .m1 { animation: bl-slow .5s steps(1, end) infinite; }
+.mascot[data-chat="talking"] svg .mouth .m2 { opacity: 1; animation: bl-slow-inv .5s steps(1, end) infinite; }
+.mascot[data-chat="talking"] svg .arm-l { animation: gesture .6s steps(1, end) infinite; }
+.mascot[data-chat="talking"] svg .arm-r { animation: gesture .6s steps(1, end) .3s infinite; }
+.mascot[data-chat="talking"] svg .figure { animation: bob .6s steps(1, end) infinite; }
+/* the chat bubble: comic style, thick outline, hard shadow, tail pointing at the speaker */
+.mascot[data-chat="talking"] .bubble {
+  opacity: 1; background: #fff; color: #14141c;
+  border: calc(var(--px) * 1.5) solid #14141c; box-shadow: calc(var(--px) * 2) calc(var(--px) * 2) 0 #14141c;
+  padding: calc(var(--px) * 1) calc(var(--px) * 1.8);
+  font: 800 clamp(9px, 1.2cqw, 22px) / 1.25 var(--font); max-width: calc(var(--px) * 50);
+  bottom: calc(100% + var(--px) * 3);
+  animation: none;
+}
+.mascot[data-chat="talking"] .bubble::after {
+  background: #fff; width: calc(var(--px) * 4); height: calc(var(--px) * 1.5);
+  margin-left: calc(var(--px) * -2); margin-top: calc(var(--px) * -1.5);
+  border-left: calc(var(--px) * 1.5) solid #14141c; border-right: calc(var(--px) * 1.5) solid #14141c; box-shadow: none;
+}
+.mascot[data-chat="talking"] .bubble::before {          /* second step of the tail, aimed at the listener */
+  content: ""; position: absolute; top: 100%;
+  left: 50%; width: calc(var(--px) * 2); height: calc(var(--px) * 1.5);
+  margin-left: calc(var(--px) * -1); background: #fff;
+  border-left: calc(var(--px) * 1.5) solid #14141c; border-right: calc(var(--px) * 1.5) solid #14141c;
+  border-bottom: calc(var(--px) * 1.5) solid #14141c; box-sizing: content-box; z-index: 1;
+}
+.mascot[data-chat="talking"][data-face="right"] .bubble::before { transform: translateX(calc(var(--px) * 2)); }
+.mascot[data-chat="talking"][data-face="left"]  .bubble::before { transform: translateX(calc(var(--px) * -2)); }
+.mascot[data-chat="talking"] .bubble:empty { display: none; }
+/* listening: nods, occasionally goes "!" */
+.mascot[data-chat="listening"] .bubble { display: none; }
+.mascot[data-chat="listening"] svg .figure { animation: nod 1.2s steps(1, end) infinite; }
+.mascot[data-chat="listening"] svg .fx-ask { animation: ping 4s steps(1, end) infinite; }
+.mascot[data-chat="listening"] svg .arm { animation: none; translate: 0 0; }
 
-/* ---------- keyframes ---------- */
-@keyframes blink { 0%, 93%, 100% { scale: 1 1; } 96% { scale: 1 .1; } }
-@keyframes breathe { 0%, 100% { scale: 1 1; } 50% { scale: 1.015 .975; } }
-@keyframes float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
-@keyframes glow { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
-@keyframes bounce { 0%, 100% { translate: 0 0; } 50% { translate: 0 -1.8px; } }
-@keyframes hop { 0%, 100% { translate: 0 0; scale: 1 1; } 50% { translate: 0 -7px; scale: .98 1.03; } }
-@keyframes lean-in { 0%, 100% { rotate: 2deg; } 50% { rotate: 4.5deg; } }
-@keyframes bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -2px; } }
-@keyframes scan { 0%, 100% { translate: -2px 1.5px; } 50% { translate: 2px 1.5px; } }
-@keyframes flip { 0%, 40% { scale: 1 1; } 60% { scale: -1 1; } 100% { scale: -1 1; opacity: 0; } }
-@keyframes inspect { 0%, 100% { rotate: -26deg; translate: -4px -10px; } 50% { rotate: -42deg; translate: -10px -14px; } }
-@keyframes scribble { from { rotate: -6deg; } to { rotate: 8deg; } }
-@keyframes write { from { rotate: -4deg; translate: 0 0; } to { rotate: 6deg; translate: -2px 1px; } }
-@keyframes paint { from { rotate: -10deg; } to { rotate: 14deg; } }
-@keyframes twinkle { 0%, 100% { opacity: 0; scale: .4; } 50% { opacity: 1; scale: 1.1; } }
-@keyframes nod { 0%, 100% { rotate: 0deg; } 50% { rotate: 3deg; } }
-@keyframes type-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -1px; } }
-@keyframes typing { from { rotate: -7deg; } to { rotate: 7deg; } }
-@keyframes caret { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
-@keyframes out { 0%, 100% { opacity: .2; } 50% { opacity: .7; } }
-@keyframes keys { 0% { opacity: 1; } 100% { opacity: .7; } }
-@keyframes spin-x { 0% { scale: 1 1; } 50% { scale: .15 1; } 100% { scale: 1 1; } }
-@keyframes dash { to { stroke-dashoffset: -12; } }
-@keyframes hop-buddy { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
-@keyframes point { from { rotate: -30deg; } to { rotate: -40deg; } }
-@keyframes spin { to { rotate: 360deg; } }
-@keyframes ponder { 0%, 100% { rotate: -5deg; } 50% { rotate: 3deg; } }
-@keyframes rise { 0%, 100% { translate: 0 0; } 50% { translate: 0 -2px; } }
-@keyframes dot { 0%, 20%, 100% { opacity: .25; } 40%, 70% { opacity: 1; } }
-@keyframes wave { from { rotate: -18deg; } to { rotate: -62deg; } }
-@keyframes wave-slow { 0%, 60%, 100% { rotate: 0deg; } 70% { rotate: -45deg; } 80% { rotate: -25deg; } 90% { rotate: -48deg; } }
-@keyframes ask-pop { 0%, 100% { translate: 0 0; scale: 1 1; } 18% { translate: 0 -9%; scale: .97 1.05; } 36% { translate: 0 0; scale: 1.03 .96; } 48% { scale: 1 1; } }
-@keyframes badge { 0%, 100% { scale: 1; } 20% { scale: 1.18; } 40% { scale: 1; } }
-@keyframes ring { 0% { scale: 1; opacity: .9; } 100% { scale: 2.1; opacity: 0; } }
-@keyframes halo { 0%, 100% { opacity: .55; scale: .92 1; } 50% { opacity: 1; scale: 1.08 1; } }
-@keyframes pop-in { from { scale: 0; } to { scale: 1; } }
-@keyframes snooze { 0%, 100% { scale: 1 .96; translate: 0 2px; } 50% { scale: 1.01 .945; translate: 0 2.5px; } }
-@keyframes zz { 0% { opacity: 0; translate: -4px 5px; } 25% { opacity: 1; } 100% { opacity: 0; translate: 5px -9px; } }
-@keyframes shake { 0%, 100% { translate: 0 0; } 25% { translate: -2.5px 0; } 75% { translate: 2.5px 0; } }
-@keyframes jingle { 0%, 100% { rotate: 0deg; } 25% { rotate: 14deg; } 75% { rotate: -14deg; } }
-@keyframes joker-sway { 0%, 100% { rotate: -5deg; } 50% { rotate: 5deg; } }
-@keyframes juggle-l { 0%, 100% { rotate: 0deg; } 50% { rotate: -38deg; } }
-@keyframes juggle-r { 0%, 100% { rotate: 0deg; } 50% { rotate: 38deg; } }
+/* ---------- keyframes (all stepped: every value is a whole pixel) ---------- */
+@keyframes blink { 0%, 92% { opacity: 1; } 93%, 100% { opacity: 0; } }
+@keyframes bob { 0%, 49% { translate: 0 0; } 50%, 100% { translate: 0 -1px; } }
+@keyframes hop { 0% { translate: 0 0; } 25% { translate: 0 -2px; } 50% { translate: 0 0; } 75% { translate: 0 -2px; } }
+@keyframes scuttle { 0%, 49% { translate: 0 0; } 50%, 100% { translate: 0 -1px; } }
+@keyframes dance { 0%, 24% { translate: -1px 0; } 25%, 49% { translate: 0 -1px; } 50%, 74% { translate: 1px 0; } 75%, 100% { translate: 0 -1px; } }
+@keyframes nod { 0%, 49% { translate: 0 0; } 50%, 100% { translate: 0 1px; } }
+@keyframes shake { 0%, 49% { translate: -1px 0; } 50%, 100% { translate: 1px 0; } }
+@keyframes leg-a { 0%, 49% { translate: 0 0; } 50%, 100% { translate: 0 -1px; } }
+@keyframes leg-b { 0%, 49% { translate: 0 -1px; } 50%, 100% { translate: 0 0; } }
+@keyframes flap { 0%, 49% { translate: 0 0; } 50%, 100% { translate: 0 -1px; } }
+@keyframes wave { 0%, 49% { translate: 0 -2px; } 50%, 100% { translate: 0 -3px; } }
+@keyframes wave-slow { 0%, 59% { translate: 0 0; } 60%, 79% { translate: 0 -2px; } 80%, 100% { translate: 0 -3px; } }
+@keyframes gesture { 0%, 33% { translate: 0 0; } 34%, 66% { translate: 0 -2px; } 67%, 100% { translate: 0 -1px; } }
+@keyframes jit { 0%, 49% { translate: 0 0; } 50%, 100% { translate: -1px 1px; } }
+@keyframes scan { 0%, 33% { translate: -1px 0; } 34%, 66% { translate: 0 0; } 67%, 100% { translate: 1px 0; } }
+@keyframes scan-y { 0%, 49% { translate: 0 0; } 50%, 100% { translate: -1px 0; } }
+@keyframes look { 0%, 49% { translate: 1px -1px; } 50%, 100% { translate: -1px -1px; } }
+@keyframes hop-buddy { 0%, 49% { translate: 0 0; } 50%, 100% { translate: 0 -1px; } }
+@keyframes dot { 0%, 32% { opacity: 1; } 33%, 100% { opacity: .2; } }
+@keyframes bl-slow { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes bl-slow-inv { 0%, 49% { opacity: 0; } 50%, 100% { opacity: 1; } }
+@keyframes ping { 0%, 84% { opacity: 0; } 85%, 92% { opacity: 1; } 93%, 100% { opacity: 0; } }
+@keyframes z1 { 0%, 24% { opacity: 0; } 25%, 100% { opacity: 1; } }
+@keyframes z2 { 0%, 49% { opacity: 0; } 50%, 100% { opacity: 1; } }
+@keyframes z3 { 0%, 74% { opacity: 0; } 75%, 100% { opacity: 1; } }
 @keyframes walk-in {
   from { translate: calc((var(--door-x) - var(--home-x) - var(--dx)) * 1cqw) calc((var(--door-y) - var(--home-y) - var(--dy)) * 1cqh); opacity: 0; }
-  12% { opacity: 1; }
+  8% { opacity: 1; }
   to   { translate: 0 0; opacity: 1; }
 }
 @keyframes walk-out {
-  0%, 22% { translate: 0 0; opacity: 1; }
-  88% { opacity: 1; }
+  0%, 20% { translate: 0 0; opacity: 1; }
+  92% { opacity: 1; }
   to  { translate: calc((var(--door-x) - var(--home-x) - var(--dx)) * 1cqw) calc((var(--door-y) - var(--home-y) - var(--dy)) * 1cqh); opacity: 0; }
 }
 
-/* ---------- reduced motion: keep every state readable as a still pose ---------- */
+/* ---------- reduced motion: no animation; every state stays readable as a still pose ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .mascot, .mascot *, .mascot::before, .mascot svg * {
+  .mascot, .mascot *, .mascot::before, .mascot::after, .mascot *::before, .mascot *::after {
     animation: none !important;
     transition: none !important;
   }
-  /* arriving: appear in place; leaving: fade out in place */
   .mascot[data-state="leaving"] { opacity: .35; }
-  .mascot[data-state="asking"]::before { opacity: 1; }
+  .mascot[data-state="asking"] .bubble, .mascot[data-state="asking"] svg .fx-ask, .mascot[data-state="asking"]::before { opacity: 1; }
   .mascot[data-state="sleeping"] svg .z1, .mascot[data-state="sleeping"] svg .z2, .mascot[data-state="sleeping"] svg .z3 { opacity: 1; }
   .mascot[data-state="working"][data-tool="edit"] svg .sparks { opacity: 1; }
 }
