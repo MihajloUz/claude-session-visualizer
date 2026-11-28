@@ -84,6 +84,17 @@ class Events(Base):
                 self.assertNotIn("tool", l)
                 self.assertNotIn("SECRET", json.dumps(l))
 
+    def test_notification_type(self):
+        for nt in ("permission_prompt", "idle_prompt", "elicitation_dialog", "auth_success"):
+            with self.subTest(nt=nt):
+                l = self.one(hook("Notification", notification_type=nt, message="SECRET"))
+                self.assertEqual(l["ntype"], nt)
+                self.assertNotIn("SECRET", json.dumps(l))
+        for bad in ("SECRET value", "x" * 40, 5, None):
+            with self.subTest(bad=bad):
+                self.assertNotIn("ntype", self.one(hook("Notification", notification_type=bad)))
+        self.assertNotIn("ntype", self.one(hook("Stop", notification_type="idle_prompt")))
+
     def test_user_prompt_not_logged(self):
         l = self.one(hook("UserPromptSubmit", prompt="my password is hunter2"))
         self.assertBase(l, "UserPromptSubmit")
@@ -202,15 +213,107 @@ class BashTarget(Base):
             "cat SECRET | grep x": "cat",
             "ls; rm SECRET": "ls",
             "echo SECRET\nrm x": "echo",
-            "  ": None,
-            "$(echo SECRET)": None,
-            '"unterminated SECRET': None,
+            "  ": "bash",
+            "$(echo SECRET)": "bash",
+            '"unterminated SECRET': "bash",
+            # backslash escapes must not split a token (reviewer B1)
+            "API_KEY=sk\\ SECRET123 curl x": "curl",
+            'FOO="a\\" SECRET" pytest': "pytest",
+            "echo a\\;SECRET": "echo",
+            # escaped separators must not start a new segment (reviewer recheck)
+            "FOO=a\\;SECRETPART curl x": "curl",
+            "FOO=a\\&SECRETPART curl x": "curl",
+            "FOO=a\\|SECRETPART curl x": "curl",
+            "TOKEN='a;SECRET' curl": "curl",
+            'TOKEN="a|SECRET" curl': "curl",
+            "FOO=x \\\npytest -k SECRET": "pytest",
+            "cd SECRETDIR; ls": "ls",
+            "cd SECRETDIR": "cd",
+            "cd SECRETDIR && cd x && make test": "make test",
+            "cd SECRETDIR && ;": "bash",
+            # reviewer fuzz: line continuation is removed, and a bad quote ANYWHERE fails closed
+            "TOKEN=abc\\\ndef curl": "curl",
+            'FOO=x curl "unterminated': "bash",
+            "ls; echo 'SECRET": "bash",
+            # redirections are not segment breaks; # only comments at word start (reviewer rerun)
+            "cd x 2>/tmp/SECRETQ && ls": "cd",
+            "cd /x > /dev/null 2>&1 && make test": "cd",
+            # coordinator's dumb-and-safe cd rule: only plain `cd X && / ; rest` is looked past
+            'cd "SECRET dir" && ls': "cd",
+            "cd $SECRET && ls": "cd",
+            "cd a\\ SECRET && ls": "cd",
+            "cd `SECRET` && ls": "cd",
+            "cd x | SECRET": "cd",
+            "cd x || SECRET": "cd",
+            "cd x\nls": "cd",
+            "cd SECRET": "cd",
+            "pushd SECRET && ls": "pushd",
+            "  cd web/x-y.z  ;  npm test": "npm test",
+            "python3 -m pytest 2>&1 | tail": "python3 pytest",
+            "ls > SECRET.txt": "ls",
+            "git status # note SECRET": "git status",
+            "echo hi #'": "bash",
+            "a#'SECRET": "bash",
+            # wrapper flags that take an argument (reviewer S2)
+            "nice -n 10 make build": "make build",
+            "timeout -s KILL 5 pytest": "pytest",
+            "timeout --signal=KILL 5 pytest": "pytest",
+            "env -u SECRETVAR python3 x.py": "python3 x.py",
+            "stdbuf -o L ls": "ls",
+            "123 x": "bash",
+            # pasted tokens run as commands (reviewer S3)
+            "sk-ant-api03-SECRETVALUE --help": "bash",
+            "ghp_SECRETabc123 x": "bash",
+            "xoxb-SECRET": "bash",
+            "a1b2c3d4e5f6a7b8c9d0e1f2SECRET": "bash",
+            "git ghp_SECRETabc123": "git",
+            "update-alternatives --list": "update-alternatives",
+            # fail-closed shlex version (coordinator)
+            "(cd SECRET; ls)": "bash",
+            "ls>SECRET": "ls",
+            "-u SECRET": "bash",
+            "sudo -- rm SECRET": "rm",
+            "FOO=1;curl SECRET": "bash",
+            "git Commit": "git",
+            "a" * 33: "bash",
+            # subcommand allowlist (coordinator)
+            "git --token abc123 push": "git",
+            "git SECRETsub": "git",
+            "npm SECRET": "npm",
+            "npm i": "npm i",
+            "cargo clippy --fix": "cargo clippy",
+            "pip3 install SECRET": "pip3 install",
+            "docker compose up": "docker compose",
+            "make -j4 build": "make",
+            "make test": "make test",
+            "make SECRET_X": "make",
+            "python3 SECRETscript": "python3",
+            "python3 tools/Build.py": "python3",
+            "node --inspect app.mjs": "node app.mjs",
+            "node -e SECRET": "node",
+            "python3 -c 'print(SECRET)'": "python3",
+            "python3 -m http.server 8000": "python3 http.server",
         }
         for cmd, want in cases.items():
             with self.subTest(cmd=cmd):
                 l = self.one(pre("Bash", command=cmd))
                 self.assertEqual(l.get("target"), want)
                 self.assertNotIn("SECRET", json.dumps(l))
+
+
+    def test_fuzz_never_leaks(self):
+        # argv0 is logged by design (a command literally named SECRET... is shown);
+        # the guarantee is that nothing AFTER argv0 ever carries the marker.
+        import random
+        rng = random.Random(1234)
+        parts = ["SECRET", "FOO=", "\\", "'", '"', ";", "&", "|", "\n", " ", "$(", ")", "`",
+                 "git", "sudo", "-u", "env", "=", "cd", "x", "\\\n", "python3", "-c", "#", "~/"]
+        cmds = ["".join(rng.choice(parts) for _ in range(rng.randint(1, 12))) for _ in range(300)]
+        script = "import sys,json;sys.path.insert(0,%r);import log\n" % os.path.dirname(LOG_PY) + \
+            "for c in json.load(sys.stdin):\n t=log.bash_target(c)\n assert t and ' ' not in t.split(' ',1)[-1] and 'SECRET' not in t.split(' ',1)[1:2] and not (len(t.split(' '))>1 and 'SECRET' in t.split(' ')[1]), (c,t)\n"
+        r = subprocess.run([sys.executable, "-S", "-c", script], input=json.dumps(cmds).encode(),
+                           capture_output=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr.decode()[-500:])
 
 
 class Roles(Base):
@@ -236,7 +339,8 @@ class Roles(Base):
         self.assertEqual(self.lines()[-1]["role"], "joker")
 
     def test_spoofs_rejected(self):
-        for cmd in ("echo agentviz-role=Admin", "echo agentviz-role=admin",
+        for cmd in ("echo agentviz-role=Admin", "echo agentviz-role=x", "echo agentviz-role=-x",
+                    "echo agentviz-role=" + "a" * 22, "echo agentviz-role=a_b", "echo agentviz-role=1abc",
                     "cat x | grep agentviz-role=coder", "grep -rn agentviz-role= docs/",
                     "echo agentviz-role=coder && rm x", "echo agentviz-role=coderX",
                     "printf agentviz-role=coder"):
@@ -244,6 +348,26 @@ class Roles(Base):
                 l = self.one(pre("Bash", command=cmd))
                 self.assertNotIn("role", l)
         self.assertFalse(os.path.exists(self.roles_dir()) and os.listdir(self.roles_dir()))
+
+    def test_open_role_words(self):
+        # v3: any [a-z][a-z0-9-]{1,20} word is stored; the frontend maps unknown ones to plain.
+        for role in ("admin", "planner", "devops", "intern", "qa-2", "a" * 21):
+            with self.subTest(role=role):
+                self.run_ok(pre("Bash", command="echo agentviz-role=" + role))
+                self.run_ok(hook("Stop"))
+                self.assertEqual(self.lines()[-1]["role"], role)
+
+    def test_claim_happens_on_pre_tool_use(self):
+        # Documented v1 behavior: the claim is taken at PreToolUse, before the command is
+        # approved or run, so a denied `echo agentviz-role=...` still claims the role.
+        self.run_ok(pre("Bash", command="echo agentviz-role=reviewer"))
+        self.run_ok(hook("Stop"))
+        self.assertEqual(self.lines()[-1]["role"], "reviewer")
+
+    def test_shebang_runs_with_S(self):
+        with open(LOG_PY) as f:
+            self.assertEqual(f.readline().strip(), "#!/usr/bin/env -S python3 -S")
+        self.assertTrue(os.access(LOG_PY, os.X_OK))
 
     def test_claim_only_from_bash(self):
         self.assertNotIn("role", self.one(pre("Write", file_path="echo agentviz-role=coder")))
