@@ -176,3 +176,8 @@ The user wants to pile a bunch of agents into one split tmux window and talk to 
 7. pid → pane: list-panes pane_pid + a bounded ancestry check (reuse log.py's walk). Validate pane_id with `^%\d+$`. Cache with a TTL. Every tmux call gets timeout=2s.
    The render loop never blocks (a brief stall is acceptable only on the J keypress).
 8. Before any attach/switch-client that takes over the terminal, the TUI restores the terminal and re-enters afterwards (the suspend path). Switching panes within the same window doesn't need it.
+
+### v1.2.2: `--layout tabs`
+`visual-claude crew --layout tabs`: one tmux window ("tab") per agent, named by role, plus a first window `crabs` running the TUI.
+In tabs mode, J = `select-window` to that agent's window. Inside an existing tmux session (`$TMUX` set), all windows are added to the current session.
+Layouts: `top` (default, split panes), `left` (split panes), `tabs` (a window per agent). crew.json may store `"layout"` too.
