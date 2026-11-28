@@ -89,7 +89,7 @@ app.js re-validates `role` with the same regex. `data-role` and the SVG URL only
 `agentviz/server.py`: a `ThreadingHTTPServer` bound to **127.0.0.1** (`--host` and `--port`, default 8765). Log path comes from `AGENTVIZ_LOG`,
 else `agentviz/events.jsonl` next to the script. log.py honors `AGENTVIZ_LOG` too.
 - Static files from `web/` only, with path traversal blocked.
-- Reject requests whose `Host` header isn't `127.0.0.1:<port>` or `localhost:<port>` (DNS rebinding).
+- **(Blocking, since the page shows message text)** Reject requests whose `Host` header isn't `127.0.0.1:<port>` or `localhost:<port>` (DNS rebinding).
 - Replay seeks near the end of the file (the last ~256KB, then the last 500 lines), so it never reads the whole log.
 - `GET /events` (SSE): replay the last 500 lines, then send `event: ready`, then tail. Handle a partial last line (buffer until `\n`)
   and truncation (reopen if the file got smaller). Send a keepalive `: ping` every 15s.
@@ -137,15 +137,16 @@ no arriving or leaving animations, no fail flashes, no bubbles. Mascots just app
 
 ## Agent-to-agent chat (v3.2)
 When one session messages another (the `SendMessage` tool), the two crabs meet in the middle of the room and "talk".
-- **log.py:** for `SendMessage`, `tool` = `chat`. Log `to` (the recipient address, normalized) and `say` = the message's `summary` field,
-  or else the first line of `message`, cut to 60 chars. This is the one deliberate exception to "no content". The text is
-  inter-agent chatter the user wants to see, and it still passes the same secret redaction as everything else (drop it entirely if it
-  matches a key/token/password pattern).
-- **Resolving the recipient:** addresses look like `uds:/run/user/<uid>/cc-socks/<pid>.sock` or a session name
-  (`claude-code-visualizer-5d`). log.py also logs `pid`: the Claude Code process it runs under (walk up /proc ppid from the hook).
-  app.js maps the `<pid>` in a socket address to a session. Name-based addresses: the coder investigates whether the name can be resolved
-  (e.g. the hook payload or the env exposes the session name). If it can't, an unresolved recipient means the sender just shows a
-  speech bubble at home, with no walking.
+- **log.py:** for `SendMessage`, `tool` = `chat`. On **PreToolUse only**, log:
+  - `say`: the `summary` field passed through a word allowlist. Keep words matching `^[A-Za-z][a-z]{0,15}[.,!?:]?$`.
+    Every other word becomes `…`. Cut to 60 chars. No summary means `say` = `"💬"`. The message body is never read. (This is
+    fail-closed: a secret can't survive the word filter.)
+  - `to`: only a parsed pid (digits, ≤7) from a `…/cc-socks/<pid>.sock` address, or a peer name matching `^[A-Za-z0-9._-]{1,64}$`. Otherwise omitted.
+  - `pid` (on every line): the Claude Code process, found by walking `/proc/<pid>/stat` up at most 8 hops and parsing ppid after the
+    LAST `)`. Stop at pid ≤ 1 or on a loop. No subprocesses. Any error, or no /proc, means `pid` is omitted. This counts toward the 50ms budget.
+- **Resolving the recipient:** app.js maps pid → session from each session's own logged `pid` (the latest wins, since pids get reused).
+  For name-style `to`, the coder investigates whether names can be resolved. If not, the bubble shows at home with no walking.
+  `to` only ever animates existing sessions. It never spawns a crab. Meetings are limited to one per pair per 5s.
 - **app.js:** on a resolved chat, both crabs get `data-chat="talking"` (sender) / `"listening"` (recipient), and CSS vars
   `--chat-x/--chat-y` set to points on either side of their midpoint, facing each other (`data-face="left|right"`). The sender's
   bubble shows `say`. If the recipient sends something back within 20s, the roles swap at the same spot (a conversation). After 8s of
