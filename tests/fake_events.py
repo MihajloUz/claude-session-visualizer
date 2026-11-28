@@ -22,11 +22,11 @@ LOCK = threading.Lock()
 
 TOOLS = {
     "coder": [("Read", "read", "agentviz/log.py"), ("Edit", "edit", "agentviz/log.py"),
-              ("Edit", "edit", "web/app.js"), ("Bash", "bash", "python3 -m"),
+              ("Edit", "edit", "web/app.js"), ("Bash", "bash", "python3 pytest"),
               ("Bash", "bash", "git commit"), ("Grep", "read", "def main"),
               ("Write", "edit", "tests/test_log.py")],
     "reviewer": [("Read", "read", "agentviz/log.py"), ("Read", "read", "web/app.js"),
-                 ("Grep", "read", "os.write"), ("Bash", "bash", "python3 -m"),
+                 ("Grep", "read", "os.write"), ("Bash", "bash", "python3 pytest"),
                  ("Bash", "bash", "git diff")],
     "designer": [("Write", "edit", "web/style.css"), ("Edit", "edit", "web/mascots/coder.svg"),
                  ("Read", "read", "docs/design.md"), ("WebFetch", "web", "developer.mozilla.org"),

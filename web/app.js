@@ -264,4 +264,5 @@ function connect() {
 fetch("quips.json").then((r) => r.json()).then((q) => { quips = q || {}; }).catch(() => {});
 setInterval(tick, 5000);
 setInterval(periodicQuip, QUIP_EVERY_MS);
-connect();
+// Preload every mascot SVG first so no .body ever renders empty (svgFor never rejects).
+Promise.all(ROLES.map(svgFor)).then(connect);
