@@ -145,7 +145,9 @@ When one session messages another (the `SendMessage` tool), the two crabs meet i
   - `pid` (on every line): the Claude Code process, found by walking `/proc/<pid>/stat` up at most 8 hops and parsing ppid after the
     LAST `)`. Stop at pid ≤ 1 or on a loop. No subprocesses. Any error, or no /proc, means `pid` is omitted. This counts toward the 50ms budget.
 - **Resolving the recipient:** app.js maps pid → session from each session's own logged `pid` (the latest wins, since pids get reused).
-  For name-style `to`, the coder investigates whether names can be resolved. If not, the bubble shows at home with no walking.
+  `pid` source: the `CLAUDE_PID` env var if the hook inherits it (validate as digits), else the /proc walk (stop at comm `claude` or `node`).
+  `name`: on SessionStart and PreToolUse, log.py reads `~/.claude/sessions/<pid>.json`, takes ONLY the `name` key, and validates it with
+  `^[A-Za-z0-9._-]{1,64}$`. Errors mean it's omitted. app.js resolves a name-style `to` like a pid (the latest line wins). Unresolved means the bubble shows at home with no walking.
   `to` only ever animates existing sessions. It never spawns a crab. Meetings are limited to one per pair per 5s.
 - **app.js:** on a resolved chat, both crabs get `data-chat="talking"` (sender) / `"listening"` (recipient), and CSS vars
   `--chat-x/--chat-y` set to points on either side of their midpoint, facing each other (`data-face="left|right"`). The sender's
