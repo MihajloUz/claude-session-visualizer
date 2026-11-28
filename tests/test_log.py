@@ -9,14 +9,22 @@ import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LOG_PY = os.path.join(ROOT, "agentviz", "log.py")
+# Tests the live hook by default. While a change is being reviewed, run them against the
+# candidate: AGENTVIZ_TEST_TARGET=agentviz/log_next.py python3 -m unittest tests.test_log
+LOG_PY = os.path.join(ROOT, os.environ.get("AGENTVIZ_TEST_TARGET", "agentviz/log.py"))
 CWD = "/home/mihas/claude-code-visualizer"
 
 
-def run_hook(stdin, log_path):
+def run_hook(stdin, log_path, **env_over):
     if isinstance(stdin, str):
         stdin = stdin.encode()
     env = dict(os.environ, AGENTVIZ_LOG=log_path)
+    env.pop("CLAUDE_PID", None)
+    for k, v in env_over.items():
+        if v is None:
+            env.pop(k, None)
+        else:
+            env[k] = v
     return subprocess.run([sys.executable, "-S", LOG_PY], input=stdin,
                           capture_output=True, env=env, timeout=10)
 
@@ -40,8 +48,8 @@ class Base(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_ok(self, stdin, log=None):
-        r = run_hook(stdin, log or self.log)
+    def run_ok(self, stdin, log=None, **env):
+        r = run_hook(stdin, log or self.log, **env)
         self.assertEqual(r.returncode, 0)
         self.assertEqual(r.stdout, b"")
         self.assertEqual(r.stderr, b"")
@@ -53,9 +61,9 @@ class Base(unittest.TestCase):
         with open(self.log, "rb") as f:
             return [json.loads(l) for l in f.read().splitlines()]
 
-    def one(self, stdin):
+    def one(self, stdin, **env):
         self.reset()
-        self.run_ok(stdin)
+        self.run_ok(stdin, **env)
         ls = self.lines()
         self.assertEqual(len(ls), 1)
         return ls[0]
@@ -249,6 +257,7 @@ class BashTarget(Base):
             "cd SECRET": "cd",
             "pushd SECRET && ls": "pushd",
             "  cd web/x-y.z  ;  npm test": "npm test",
+            "cd #x && SECRET": "cd",
             "python3 -m pytest 2>&1 | tail": "python3 pytest",
             "ls > SECRET.txt": "ls",
             "git status # note SECRET": "git status",
@@ -309,7 +318,8 @@ class BashTarget(Base):
         parts = ["SECRET", "FOO=", "\\", "'", '"', ";", "&", "|", "\n", " ", "$(", ")", "`",
                  "git", "sudo", "-u", "env", "=", "cd", "x", "\\\n", "python3", "-c", "#", "~/"]
         cmds = ["".join(rng.choice(parts) for _ in range(rng.randint(1, 12))) for _ in range(300)]
-        script = "import sys,json;sys.path.insert(0,%r);import log\n" % os.path.dirname(LOG_PY) + \
+        script = ("import sys,json,importlib.util as u;s=u.spec_from_file_location('log',%r);"
+                  "log=u.module_from_spec(s);s.loader.exec_module(log)\n" % LOG_PY) + \
             "for c in json.load(sys.stdin):\n t=log.bash_target(c)\n assert t and ' ' not in t.split(' ',1)[-1] and 'SECRET' not in t.split(' ',1)[1:2] and not (len(t.split(' '))>1 and 'SECRET' in t.split(' ')[1]), (c,t)\n"
         r = subprocess.run([sys.executable, "-S", "-c", script], input=json.dumps(cmds).encode(),
                            capture_output=True, timeout=30)
@@ -398,6 +408,122 @@ class Roles(Base):
             with open(os.path.join(self.roles_dir(), f"s{i}")) as f:
                 self.assertEqual(f.read().strip(), roles[i % 4])
         self.assertEqual(len(self.lines()), 20)
+
+
+def claude_ancestor():
+    """What log.py's /proc walk should find from a child of this test process (or None)."""
+    p = os.getpid()
+    for _ in range(9):
+        try:
+            with open(f"/proc/{p}/stat") as f:
+                st = f.read()
+        except OSError:
+            return None
+        if st[st.index("(") + 1:st.rindex(")")] in ("claude", "node"):
+            return p
+        p = int(st[st.rindex(")") + 2:].split()[1])
+        if p <= 1:
+            return None
+    return None
+
+
+class Chat(Base):
+    def send(self, event="PreToolUse", **inp):
+        return hook(event, tool_name="SendMessage", tool_input=inp)
+
+    def test_tool_and_no_body(self):
+        l = self.one(self.send(to="uds:/run/user/1000/cc-socks/3172807.sock",
+                               summary="Review please", message="SECRET body sk-ant-xyz"))
+        self.assertEqual((l["tool"], l["tool_name"]), ("chat", "SendMessage"))
+        self.assertEqual(l["to"], "3172807")
+        self.assertEqual(l["say"], "Review please")
+        self.assertNotIn("target", l)
+        self.assertNotIn("SECRET", json.dumps(l))
+
+    def test_say_word_allowlist(self):
+        cases = {"Ask reviewer to review log.py": "Ask reviewer to review …",
+                 "Done! Ready, set: go?": "Done! Ready, set: go?",
+                 "token sk-ant-SECRET123 here": "token … here",
+                 "AKIASECRET ghp_SECRET": "…",
+                 "Hello   WORLD": "Hello …",
+                 "a" * 17: "…",
+                 "Deploy prod at 5pm": "Deploy prod at …",
+                 " ".join(["word"] * 30): ("word " * 12)[:60].rstrip()}
+        for summ, want in cases.items():
+            with self.subTest(summ=summ):
+                l = self.one(self.send(to="x", summary=summ))
+                self.assertEqual(l["say"], want)
+                self.assertLessEqual(len(l["say"]), 60)
+
+    def test_no_summary(self):
+        for inp in ({"to": "x", "message": "SECRET"}, {"to": "x", "summary": ""},
+                    {"to": "x", "summary": 5}):
+            with self.subTest(inp=inp):
+                l = self.one(self.send(**inp))
+                self.assertEqual(l["say"], "💬")
+                self.assertNotIn("SECRET", json.dumps(l))
+
+    def test_to_forms(self):
+        cases = {"uds:/run/user/1000/cc-socks/42.sock": "42",
+                 "/run/user/1000/cc-socks/12345678.sock": None,     # > 7 digits
+                 "claude-code-visualizer-5d": "claude-code-visualizer-5d",
+                 "worker [3fa9c1]": "worker",
+                 "main": "main",
+                 "has space SECRET": None,
+                 "x" * 65: None,
+                 "../../SECRET/../x": None}
+        for to, want in cases.items():
+            with self.subTest(to=to):
+                self.assertEqual(self.one(self.send(to=to, summary="hi")).get("to"), want)
+        self.assertNotIn("to", self.one(self.send(summary="hi")))
+
+    def test_pre_only(self):
+        l = self.one(self.send("PostToolUse", to="main", summary="hi"))
+        self.assertEqual(l["tool"], "chat")
+        self.assertNotIn("say", l)
+        self.assertNotIn("to", l)
+
+    def test_pid_from_env(self):
+        self.assertEqual(self.one(hook("Stop"), CLAUDE_PID="4242")["pid"], 4242)
+        for bad in ("12345678", "abc", "-1", "0", ""):
+            with self.subTest(bad=bad):
+                self.assertEqual(self.one(hook("Stop"), CLAUDE_PID=bad).get("pid"),
+                                 claude_ancestor())
+
+    def test_pid_from_proc_walk(self):
+        self.assertEqual(self.one(hook("Stop")).get("pid"), claude_ancestor())
+
+    def write_session(self, home, pid, data):
+        d = os.path.join(home, ".claude", "sessions")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, f"{pid}.json"), "w") as f:
+            f.write(data if isinstance(data, str) else json.dumps(data))
+
+    def test_name_from_sessions_file(self):
+        home = os.path.join(self.tmp.name, "home")
+        self.write_session(home, 4242, {"name": "proj-a2", "sessionId": "SECRET-ID",
+                                        "messagingSocketPath": "/SECRET"})
+        for ev in ("SessionStart", "PreToolUse"):
+            with self.subTest(ev=ev):
+                l = self.one(hook(ev, tool_name="Read", tool_input={}), CLAUDE_PID="4242", HOME=home)
+                self.assertEqual(l["name"], "proj-a2")
+                self.assertNotIn("SECRET", json.dumps(l))
+        for ev in ("Stop", "PostToolUse", "UserPromptSubmit"):
+            with self.subTest(ev=ev):
+                l = self.one(hook(ev, tool_name="Read", tool_input={}), CLAUDE_PID="4242", HOME=home)
+                self.assertNotIn("name", l)
+
+    def test_bad_sessions_file(self):
+        home = os.path.join(self.tmp.name, "home")
+        for data in ("{not json", json.dumps({"name": "bad name SECRET"}), json.dumps(["x"]),
+                     json.dumps({"name": 5}), json.dumps({"name": "x" * 65})):
+            with self.subTest(data=data):
+                self.write_session(home, 4242, data)
+                l = self.one(hook("SessionStart"), CLAUDE_PID="4242", HOME=home)
+                self.assertNotIn("name", l)
+                self.assertEqual(l["pid"], 4242)
+        l = self.one(hook("SessionStart"), CLAUDE_PID="999", HOME=home)  # no such file
+        self.assertNotIn("name", l)
 
 
 class Robustness(Base):

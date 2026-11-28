@@ -272,8 +272,9 @@ function resolveTo(to) {
 
 function homeOf(s) {
   const cs = getComputedStyle(s.el);
-  const x = parseFloat(cs.getPropertyValue("--home-x")), y = parseFloat(cs.getPropertyValue("--home-y"));
-  return { x: isFinite(x) ? x : 50, y: isFinite(y) ? y : 75 };
+  const num = (k, d) => { const v = parseFloat(cs.getPropertyValue(k)); return isFinite(v) ? v : d; };
+  // --dx/--dy (slot offsets) are in cqw/cqh, i.e. % of the playfield, same as --home-x/--home-y.
+  return { x: num("--home-x", 50) + num("--dx", 0), y: num("--home-y", 75) + num("--dy", 0) };
 }
 
 function chat(from, ev) {
@@ -288,7 +289,8 @@ function chat(from, ev) {
   let m = meetings.get(key);
   const t = now();
   if (!m || t - m.lastMsg > CHAT_REPLY_MS) {
-    // A pair's record lives >= CHAT_REPLY_MS (> CHAT_PAIR_GAP_MS), so new meetings per pair are rate-limited.
+    // A pair's record lives >= CHAT_REPLY_MS (20s) after its last message, so a pair forms at most
+    // one new meeting per 20s; messages in between only re-form it in place (stricter than the spec's 5s).
     if (m) meetings.delete(key);
     const ha = homeOf(from), hb = homeOf(to);
     const mx = (ha.x + hb.x) / 2, my = (ha.y + hb.y) / 2;
@@ -299,15 +301,17 @@ function chat(from, ev) {
     meetings.set(key, m);
   }
   m.lastMsg = t;
-  place(from, m, "talking", say);
-  place(to, m, "listening", "");
+  place(from, key, m, "talking", say);
+  place(to, key, m, "listening", "");
   const endAt = () => { if (meetings.get(key) === m && now() - m.lastMsg >= CHAT_SHOW_MS - 50) leaveSpot(key, m); };
-  later(from, "chat", CHAT_SHOW_MS, endAt);
-  later(to, "chat", CHAT_SHOW_MS, endAt);
+  // Timer names are per meeting, so a crab in two overlapping meetings keeps both timers.
+  later(from, "chat:" + key, CHAT_SHOW_MS, endAt);
+  later(to, "chat:" + key, CHAT_SHOW_MS, endAt);
 }
 
-function place(s, m, role, say) {
+function place(s, key, m, role, say) {
   const sp = m.spot[s.id];
+  s.meetingKey = key;
   s.chat = role; s.face = sp.face; s.chatX = +sp.x.toFixed(2); s.chatY = +sp.y.toFixed(2);
   s.say = say;
   render(s);
@@ -317,7 +321,8 @@ function place(s, m, role, say) {
 function leaveSpot(key, m) {
   for (const id of [m.a, m.b]) {
     const s = sessions.get(id);
-    if (s && s.chat) { s.chat = null; s.say = ""; render(s); }
+    // Only if this is still the crab's current meeting: it may have moved on to another one.
+    if (s && s.chat && s.meetingKey === key) { s.chat = null; s.say = ""; s.meetingKey = null; render(s); }
   }
 }
 

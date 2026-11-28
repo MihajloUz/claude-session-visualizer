@@ -10,7 +10,7 @@ const ctx = { console, Date: class extends Date { static now() { return T; } sta
   setTimeout(fn, ms) { timers.push({ at: T + ms, fn }); return timers.length; }, clearTimeout() {}, setInterval() {},
   fetch: () => Promise.resolve({ ok: true, text: () => Promise.resolve("<svg/>"), json: () => Promise.resolve({}) }),
   document: { getElementById: () => mkEl(), createElement: () => mkEl() },
-  getComputedStyle: (el) => ({ getPropertyValue: (k) => (k === "--home-x" ? String(el._hx ?? 50) : "75") }),
+  getComputedStyle: (el) => ({ getPropertyValue: (k) => (k === "--home-x" ? String(el._hx ?? 50) : k === "--home-y" ? "75" : "") }),
   EventSource: function () { es = this; this.addEventListener = (n, f) => (listeners[n] = f); } };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(require("path").join(__dirname, "..", "web", "app.js"), "utf8") + "\nthis.sessions = sessions;", ctx);
@@ -91,5 +91,19 @@ setTimeout(() => {
   // recipient leaving -> meeting ends
   sendAs("c", { event: "SessionEnd" }); advance(2100);
   assert.equal(S("a").el.dataset.chat, undefined);
+  // overlapping meetings: A->B, then A->C 4s later; B's timer must not yank A home
+  advance(30000);
+  sendAs("d", { event: "SessionStart", pid: 444, role: "tester" }); advance(2100);
+  S("d").el._hx = 80;
+  sendAs("a", { event: "PreToolUse", tool: "chat", to: "proj-bb", say: "one" });
+  advance(4000);
+  sendAs("a", { event: "PreToolUse", tool: "chat", to: "444", say: "two" });
+  assert.equal(S("a").el.dataset.chat, "talking"); assert.equal(S("d").el.dataset.chat, "listening");
+  advance(4500);   // meeting 1's timers fire
+  assert.equal(S("b").el.dataset.chat, undefined, "B goes home");
+  assert.equal(S("a").el.dataset.chat, "talking", "A stays in meeting 2");
+  assert.equal(S("a").el.querySelector(".bubble").textContent, "two");
+  advance(4000);
+  assert.equal(S("a").el.dataset.chat, undefined); assert.equal(S("d").el.dataset.chat, undefined);
   console.log("app.js state checks: all passed");
 }, 0);
