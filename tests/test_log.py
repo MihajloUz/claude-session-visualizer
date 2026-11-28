@@ -427,6 +427,12 @@ def claude_ancestor():
     return None
 
 
+def target_has_chat():
+    with open(LOG_PY) as f:
+        return "def chat_say" in f.read()
+
+
+@unittest.skipUnless(target_has_chat(), "target has no v3.4 chat support yet (test log_next.py)")
 class Chat(Base):
     def send(self, event="PreToolUse", **inp):
         return hook(event, tool_name="SendMessage", tool_input=inp)
