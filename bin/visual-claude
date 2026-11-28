@@ -1,0 +1,9 @@
+#!/usr/bin/env python3
+"""visual-claude: Claw'd Studio in the terminal. Works through a symlink (finds the repo via realpath)."""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+from agentviz.tui.app import main  # noqa: E402
+
+sys.exit(main())

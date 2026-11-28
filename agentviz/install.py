@@ -283,6 +283,53 @@ def cmd_list():
     return 0
 
 
+# ---------------------------------------------------------------- visual-claude launcher
+BIN_SRC = os.path.join(REPO, "bin", "visual-claude")
+
+
+def bin_target():
+    return os.path.join(os.path.expanduser("~"), ".local", "bin", "visual-claude")
+
+
+def _is_our_link(p):
+    """A symlink pointing at some checkout's bin/visual-claude (ours or an older path)."""
+    if not os.path.islink(p):
+        return False
+    t = os.readlink(p)
+    return t.replace("\\", "/").endswith("/bin/visual-claude")
+
+
+def bin_link(uninstall=False, force=False):
+    """Create/remove ~/.local/bin/visual-claude -> this checkout's bin/visual-claude. Returns (rc, messages).
+    Touches nothing else: no PATH edits, no rc files."""
+    dst = bin_target()
+    if uninstall:
+        if _is_our_link(dst):
+            os.unlink(dst)
+            return 0, ["removed %s" % dst]
+        if os.path.lexists(dst):
+            return 3, ["%s is not our symlink; left it alone" % dst]
+        return 0, ["nothing to remove at %s" % dst]
+    if os.path.lexists(dst) and not _is_our_link(dst) and not force:
+        return 3, ["%s already exists and is not our symlink; not replacing it (use --force)" % dst]
+    if _is_our_link(dst) and os.path.realpath(dst) == os.path.realpath(BIN_SRC):
+        msgs = ["visual-claude already linked: %s -> %s" % (dst, BIN_SRC)]
+    else:
+        d = os.path.dirname(dst)
+        os.makedirs(d, mode=0o755, exist_ok=True)
+        tmp = os.path.join(d, ".visual-claude.tmp-%d" % os.getpid())
+        if os.path.lexists(tmp):
+            os.unlink(tmp)
+        os.symlink(BIN_SRC, tmp)
+        os.replace(tmp, dst)
+        msgs = ["linked %s -> %s" % (dst, BIN_SRC)]
+    path_dirs = [os.path.realpath(p) for p in os.environ.get("PATH", "").split(os.pathsep) if p]
+    if os.path.realpath(os.path.dirname(dst)) not in path_dirs:
+        msgs.append("note: %s is not on your PATH; add it in your shell config to run `visual-claude`"
+                    % os.path.dirname(dst))
+    return 0, msgs
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
@@ -292,6 +339,7 @@ def main(argv=None):
     where.add_argument("--user", action="store_true", help="~/.claude/settings.json (prints unless --write)")
     where.add_argument("--list", action="store_true", help="show where agentviz hooks are installed")
     where.add_argument("--all", action="store_true", help="with --uninstall: every recorded install")
+    where.add_argument("--bin", action="store_true", help="link ~/.local/bin/visual-claude to this checkout")
     ap.add_argument("--shared", action="store_true",
                     help="with --project: use .claude/settings.json (committed) instead of settings.local.json")
     ap.add_argument("--uninstall", action="store_true", help="remove agentviz hooks instead")
@@ -302,6 +350,11 @@ def main(argv=None):
     try:
         if a.list:
             return cmd_list()
+        if a.bin:
+            rc, msgs = bin_link(a.uninstall, a.force)
+            for m in msgs:
+                print(m, file=sys.stderr if rc else sys.stdout)
+            return rc
         if a.all:
             if not a.uninstall:
                 ap.error("--all only works with --uninstall")

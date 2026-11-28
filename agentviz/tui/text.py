@@ -7,7 +7,7 @@ import unicodedata
 
 # Unicode categories that never reach the terminal: surrogates, controls, format chars (bidi, ZWJ, BOM...),
 # private use, unassigned, line/paragraph separators.
-_DROP_CATS = {"Cs", "Cc", "Cf", "Co", "Cn", "Zl", "Zp"}
+_DROP_CATS = {"Cs", "Cc", "Cf", "Co", "Cn", "Zl", "Zp", "Mn", "Me", "Mc"}   # M*: zero-width marks
 _WS = {"\t": " ", "\n": " ", "\r": " ", "\v": " ", "\f": " "}
 _ASCII = {"…": "...", "✓": "+", "💬": "*", "→": "->", "←": "<-", "▼": "v", "▲": "^", "▸": ">", "●": "*",
           "○": "o", "·": "-", "─": "-", "│": "|", "╭": "+", "╮": "+", "╰": "+", "╯": "+", "├": "+", "┤": "+",
@@ -26,6 +26,8 @@ def safe(s):
     for ch in s:
         ch = _WS.get(ch, ch)
         if unicodedata.category(ch) in _DROP_CATS or unicodedata.combining(ch):
+            continue
+        if "\u1160" <= ch <= "\u11ff" or "\ud7b0" <= ch <= "\ud7ff":         # zero-width Hangul jamo
             continue
         if "︀" <= ch <= "️" or "\U000e0100" <= ch <= "\U000e01ef":   # variation selectors
             continue

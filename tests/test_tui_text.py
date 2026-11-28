@@ -22,6 +22,10 @@ class Sanitize(unittest.TestCase):
                 for bad in "\x1b‮‬⁦⁩​‍﻿  ́️︎":
                     self.assertNotIn(bad, out)
 
+    def test_zero_width_marks_dropped(self):
+        for ch in ("\u0e31", "\u0903", "\u1160", "\ud7b0", "\u20dd", "\u0301"):
+            self.assertEqual(T.safe("a" + ch + "b"), "ab", hex(ord(ch)))
+
     def test_keeps_normal_text(self):
         self.assertEqual(T.safe("editing app.js"), "editing app.js")
         self.assertEqual(T.safe("крабы ü 日本"), "крабы ü 日本")

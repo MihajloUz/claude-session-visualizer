@@ -388,6 +388,44 @@ class User(Base):
         self.assertNotEqual(self.run_install(ok=False).returncode, 0)
 
 
+class Bin(Base):
+    def setUp(self):
+        super().setUp()
+        os.makedirs(os.path.join(self.repo, "bin"))
+        with open(os.path.join(self.repo, "bin", "visual-claude"), "w") as f:
+            f.write("#!/bin/sh\n")
+        self.dst = os.path.join(self.home, ".local", "bin", "visual-claude")
+
+    def test_link_and_unlink(self):
+        r = self.run_install("--bin")
+        self.assertTrue(os.path.islink(self.dst))
+        self.assertEqual(os.readlink(self.dst), os.path.join(self.repo, "bin", "visual-claude"))
+        self.assertIn("not on your PATH", r.stdout)
+        self.assertEqual(sorted(os.listdir(self.home)), [".local"])       # nothing else written
+        self.assertIn("already linked", self.run_install("--bin").stdout)
+        self.run_install("--bin", "--uninstall")
+        self.assertFalse(os.path.lexists(self.dst))
+
+    def test_refuses_foreign_file(self):
+        os.makedirs(os.path.dirname(self.dst))
+        with open(self.dst, "w") as f:
+            f.write("mine")
+        r = self.run_install("--bin", ok=False)
+        self.assertEqual(r.returncode, 3)
+        with open(self.dst) as f:
+            self.assertEqual(f.read(), "mine")
+        self.assertEqual(self.run_install("--bin", "--uninstall", ok=False).returncode, 3)
+        self.assertTrue(os.path.isfile(self.dst))
+        self.run_install("--bin", "--force")
+        self.assertTrue(os.path.islink(self.dst))
+
+    def test_old_checkout_link_is_replaced(self):
+        os.makedirs(os.path.dirname(self.dst))
+        os.symlink("/old/checkout/bin/visual-claude", self.dst)
+        self.run_install("--bin")
+        self.assertEqual(os.readlink(self.dst), os.path.join(self.repo, "bin", "visual-claude"))
+
+
 class LostUpdate(Base):
     def test_concurrent_change_aborts_write(self):
         spec = importlib.util.spec_from_file_location("inst", self.install)
