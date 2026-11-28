@@ -76,6 +76,8 @@ class Handler(SimpleHTTPRequestHandler):
         first = collections.deque((l for l in tail.read_new() if l and valid(l)), REPLAY)
         try:
             self.send_lines(first)
+            self.wfile.write(b"event: ready\ndata: {}\n\n")
+            self.wfile.flush()
             last = time.monotonic()
             while True:
                 lines = [l for l in tail.read_new() if l and valid(l)]

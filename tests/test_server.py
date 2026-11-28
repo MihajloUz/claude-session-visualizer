@@ -56,11 +56,16 @@ class ServerTest(unittest.TestCase):
         return r
 
     def read_events(self, r, n):
-        out = []
+        """Default (message) events only; named events like `ready` are skipped."""
+        out, name = [], None
         while len(out) < n:
-            l = r.readline().decode()
-            if l.startswith("data: "):
+            l = r.readline().decode().rstrip("\n")
+            if l.startswith("event: "):
+                name = l[7:]
+            elif l.startswith("data: ") and name is None:
                 out.append(json.loads(l[6:]))
+            elif l == "":
+                name = None
         return out
 
     def append(self, text):
@@ -92,6 +97,22 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(got[-1]["i"], 599)
         self.append(line(600) + "\n")
         self.assertEqual(self.read_events(r, 1)[0]["i"], 600)
+
+    def test_ready_after_replay(self):
+        self.append(line(1) + "\n" + line(2) + "\n")
+        self.start()
+        r = self.sse()
+        seen = []
+        while True:
+            l = r.readline().decode().rstrip("\n")
+            if l.startswith("data: ") or l.startswith("event: "):
+                seen.append(l)
+            if l == "event: ready":
+                break
+        self.assertEqual([s[:6] for s in seen], ["data: ", "data: ", "event:"])
+        self.append(line(3) + "\n")
+        r.readline()  # ready's data line
+        self.assertEqual(self.read_events(r, 1)[0]["i"], 3)
 
     def test_missing_log_then_created(self):
         self.start()
