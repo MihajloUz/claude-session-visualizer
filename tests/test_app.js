@@ -1,7 +1,7 @@
 // State-machine checks for web/app.js with a stub DOM and fake clock. Optional: needs node.
 // Run: node tests/test_app.js   (or via python3 -m unittest, which skips without node)
 const fs = require("fs"), vm = require("vm"), assert = require("assert");
-function mkEl() { const e = { dataset: {}, style: { setProperty() {} }, children: {}, _text: "", innerHTML: "",
+function mkEl() { const e = { dataset: {}, style: { setProperty() {}, removeProperty() {} }, children: {}, _text: "", innerHTML: "",
   querySelector(sel) { return this.children[sel] || (this.children[sel] = mkEl()); }, remove() { this.removed = true; },
   appendChild() {}, set textContent(v) { this._text = v; }, get textContent() { return this._text; } }; return e; }
 let T = Date.parse("2026-11-28T12:00:00Z"); const timers = [];
@@ -10,11 +10,14 @@ const ctx = { console, Date: class extends Date { static now() { return T; } sta
   setTimeout(fn, ms) { timers.push({ at: T + ms, fn }); return timers.length; }, clearTimeout() {}, setInterval() {},
   fetch: () => Promise.resolve({ ok: true, text: () => Promise.resolve("<svg/>"), json: () => Promise.resolve({}) }),
   document: { getElementById: () => mkEl(), createElement: () => mkEl() },
+  getComputedStyle: (el) => ({ getPropertyValue: (k) => (k === "--home-x" ? String(el._hx ?? 50) : "75") }),
   EventSource: function () { es = this; this.addEventListener = (n, f) => (listeners[n] = f); } };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(require("path").join(__dirname, "..", "web", "app.js"), "utf8") + "\nthis.sessions = sessions;", ctx);
 const iso = (t) => new Date(t).toISOString();
 const send = (o) => es.onmessage({ data: JSON.stringify({ ts: iso(T), session: "s1", ...o }) });
+const sendAs = (sid, o) => es.onmessage({ data: JSON.stringify({ ts: iso(T), session: sid, ...o }) });
+const S = (id) => ctx.sessions.get(id);
 const st = () => ctx.sessions.get("s1");
 const advance = (ms) => { T += ms; for (const t of timers.splice(0)) if (t.at <= T) t.fn(); else timers.push(t); };
 setTimeout(() => {
@@ -54,5 +57,39 @@ setTimeout(() => {
   assert.equal(st(), undefined, "asking > 2h removed");
   // edit bubble without target
   assert.equal(vm.runInContext('toolBubble("edit","Edit","")', ctx), "editing");
+  // ---- chat ----
+  sendAs("a", { event: "SessionStart", pid: 111, name: "proj-aa", role: "coder" });
+  sendAs("b", { event: "SessionStart", pid: 222, name: "proj-bb", role: "reviewer" });
+  advance(2100);
+  S("a").el._hx = 20; S("b").el._hx = 60;
+  sendAs("a", { event: "PreToolUse", tool: "chat", tool_name: "SendMessage", to: "222", say: "Review please", pid: 111 });
+  assert.equal(S("a").el.dataset.chat, "talking"); assert.equal(S("b").el.dataset.chat, "listening");
+  assert.equal(S("a").el.dataset.face, "right"); assert.equal(S("b").el.dataset.face, "left");
+  assert.equal(S("a").el.querySelector(".bubble").textContent, "Review please");
+  assert.ok(S("a").chatX < S("b").chatX && Math.abs((S("a").chatX + S("b").chatX) / 2 - 40) < 0.01);
+  advance(8100);
+  assert.equal(S("a").el.dataset.chat, undefined, "8s silence -> home");
+  // reply by name within 20s: same spot, roles swapped
+  sendAs("b", { event: "PreToolUse", tool: "chat", to: "proj-aa", say: "On it!" });
+  assert.equal(S("b").el.dataset.chat, "talking"); assert.equal(S("a").el.dataset.chat, "listening");
+  assert.equal(S("b").el.dataset.face, "left");
+  advance(8100);
+  // unknown recipient: never spawns, bubble at home
+  const n = ctx.sessions.size;
+  sendAs("a", { event: "PreToolUse", tool: "chat", to: "99999", say: "hello?" });
+  assert.equal(ctx.sessions.size, n); assert.equal(S("a").el.dataset.chat, undefined);
+  assert.equal(S("a").el.querySelector(".bubble").textContent, "hello?");
+  // missing say
+  advance(30000);
+  sendAs("a", { event: "PreToolUse", tool: "chat", to: "222" });
+  assert.equal(S("a").el.querySelector(".bubble").textContent, "💬");
+  // pid reuse: latest line wins
+  sendAs("c", { event: "SessionStart", pid: 222 }); advance(2100);
+  advance(30000);
+  sendAs("a", { event: "PreToolUse", tool: "chat", to: "222", say: "x" });
+  assert.equal(S("c").el.dataset.chat, "listening");
+  // recipient leaving -> meeting ends
+  sendAs("c", { event: "SessionEnd" }); advance(2100);
+  assert.equal(S("a").el.dataset.chat, undefined);
   console.log("app.js state checks: all passed");
 }, 0);

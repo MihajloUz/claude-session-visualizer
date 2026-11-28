@@ -47,7 +47,12 @@ class Tail:
         self.ino = st.st_ino
         if st.st_size > nbytes:
             self.pos = st.st_size - nbytes
-            self.skip_partial = True
+            try:  # only drop the first line if we landed mid-line
+                with open(self.path, "rb") as f:
+                    f.seek(self.pos - 1)
+                    self.skip_partial = f.read(1) != b"\n"
+            except OSError:
+                self.skip_partial = True
 
     def read_new(self):
         try:
@@ -135,6 +140,9 @@ def main():
     a = ap.parse_args()
     srv = ThreadingHTTPServer((a.host, a.port), functools.partial(Handler, directory=WEB))
     print(f"agentviz: http://{a.host}:{a.port}  log={log_path()}", flush=True)
+    if a.host not in ("127.0.0.1", "localhost", "::1"):
+        print("agentviz: note: only Host 127.0.0.1/localhost is accepted (DNS-rebinding guard); "
+              "other hostnames get 403", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

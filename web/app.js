@@ -7,12 +7,16 @@ const KNOWN_ROLES = ["coder", "reviewer", "designer", "joker", "planner", "teste
                      "researcher", "docs", "security", "devops"];
 const ROLE_WORD = /^[a-z][a-z0-9-]{1,20}$/;      // same rule as log.py
 const ASK_NTYPES = new Set(["permission_prompt", "elicitation_dialog"]);
-const TOOLS = ["read", "edit", "bash", "web", "agent", "other"];
+const TOOLS = ["read", "edit", "bash", "web", "agent", "chat", "other"];
+const NAME_RE = /^[A-Za-z0-9._-]{1,64}$/;
 const ARRIVE_MS = 2000, LEAVE_MS = 2000, FAIL_MS = 2000, PUFF_MS = 1500;
 const LOST_POST_MS = 5 * 60 * 1000;    // working with no event: assume a lost PostToolUse
 const THINK_IDLE_MS = 3 * 60 * 1000;   // thinking with no event: an Esc interrupt may not fire Stop
 const SLEEP_MS = 10 * 60 * 1000;
 const GONE_MS = 2 * 60 * 60 * 1000;   // sleeping or asking for > 2h: dead session
+const CHAT_SHOW_MS = 8000;    // silence after which both crabs scuttle home
+const CHAT_REPLY_MS = 20000;  // a reply within this re-forms the meeting at the same spot, roles swapped
+const CHAT_GAP = 4;           // half-distance between the two crabs at the meeting point (% of playfield)
 const QUIP_EVERY_MS = 45000, QUIP_SHOW_MS = 6000, REACT_GAP_MS = 8000;
 
 const STATE_BUBBLE = { thinking: "hmm…", asking: "needs you!", waiting: "your turn", leaving: "bye!" };
@@ -21,6 +25,9 @@ const field = document.getElementById("playfield");
 const statusEl = document.getElementById("status");
 const sessions = new Map();   // session id -> session
 const svgCache = new Map();   // role -> Promise<string>
+const byPid = new Map();      // Claude Code pid -> session id (latest logged line wins; pids get reused)
+const byName = new Map();     // session name -> session id (latest wins)
+const meetings = new Map();   // "idA|idB" (sorted) -> { a, b, spot, lastMsg, startedAt }
 let replaying = true;         // true until the server's `ready` event
 let quips = {};
 let lastReact = 0;
@@ -39,6 +46,7 @@ function toolBubble(kind, name, target) {
     case "bash": return "$ " + clip(t || "…", 28);
     case "web": return name === "WebSearch" ? "searching " + clip(t, 22) : "browsing " + clip(t, 24);
     case "agent": return "delegating: " + clip(t, 20);
+    case "chat": return "messaging";
     default: return clip((name || "tool").replace(/^mcp__/, ""), 30);
   }
 }
@@ -80,7 +88,18 @@ function render(s) {
   el.dataset.state = s.state;
   if (s.state === "working" && s.tool) el.dataset.tool = s.tool; else delete el.dataset.tool;
   if (s.fail) el.dataset.fail = "1"; else delete el.dataset.fail;
-  const text = s.quip || s.puff || s.bubble;
+  if (s.chat) {
+    el.dataset.chat = s.chat;
+    el.dataset.face = s.face;
+    el.style.setProperty("--chat-x", String(s.chatX));
+    el.style.setProperty("--chat-y", String(s.chatY));
+  } else {
+    delete el.dataset.chat;
+    delete el.dataset.face;
+    el.style.removeProperty("--chat-x");
+    el.style.removeProperty("--chat-y");
+  }
+  const text = s.quip || s.puff || s.say || s.bubble;
   const b = el.querySelector(".bubble");
   if (b.textContent !== text) b.textContent = text;
 }
@@ -97,7 +116,8 @@ function freeSlot(role, self) {
 // ---------- state machine ----------
 function spawn(id) {
   const s = { id, role: "plain", label: "", slot: 0, state: "idle", pending: null, inflight: 0, tool: null,
-              bubble: "", quip: "", puff: "", fail: false, lastTs: 0, timers: {} };
+              bubble: "", quip: "", puff: "", say: "", chat: null, face: null, chatX: null, chatY: null,
+              fail: false, lastTs: 0, timers: {} };
   sessions.set(id, s);
   s.slot = freeSlot(s.role, s);
   s.el = makeEl(s);
@@ -136,6 +156,10 @@ function enter(s, state) {
 
 function removeSession(s) {
   for (const t of Object.values(s.timers)) clearTimeout(t);
+  for (const [k, m] of [...meetings]) {
+    if (m.a === s.id || m.b === s.id) { endMeeting(k, m); }
+  }
+  for (const map of [byPid, byName]) for (const [k, v] of [...map]) if (v === s.id) map.delete(k);
   if (s.el) s.el.remove();
   sessions.delete(s.id);
 }
@@ -162,6 +186,8 @@ function handle(ev) {
   const s = sessions.get(ev.session) || spawn(ev.session);
   s.lastTs = Math.max(s.lastTs, ts);
   setRole(s, ev.role);
+  if (typeof ev.pid === "number" || (typeof ev.pid === "string" && /^\d{1,7}$/.test(ev.pid))) byPid.set(String(ev.pid), s.id);
+  if (typeof ev.name === "string" && NAME_RE.test(ev.name)) byName.set(ev.name, s.id);
   const live = !replaying;
   const cur = (s.state === "arriving" ? s.pending : s.state) || "idle";
   if (ev.event === "Notification" && !isAsk(ev, cur)) { render(s); return; }  // e.g. idle reminder
@@ -178,6 +204,7 @@ function handle(ev) {
       s.inflight++;
       enter(s, "working");
       s.tool = TOOLS.includes(ev.tool) ? ev.tool : "other";
+      if (live && s.tool === "chat") chat(s, ev);
       if (live) {
         s.bubble = toolBubble(s.tool, ev.tool_name, ev.target);
         if (s.tool === "edit" || s.tool === "read") react(s.tool, s, 0.15);
@@ -235,6 +262,70 @@ function tick() {
   }
 }
 
+// ---------- agent-to-agent chat ----------
+function resolveTo(to) {
+  if (typeof to !== "string") return null;
+  const id = /^\d{1,7}$/.test(to) ? byPid.get(to) : NAME_RE.test(to) ? byName.get(to) : null;
+  const r = id && sessions.get(id);
+  return r && r.state !== "leaving" ? r : null;   // `to` never spawns a crab
+}
+
+function homeOf(s) {
+  const cs = getComputedStyle(s.el);
+  const x = parseFloat(cs.getPropertyValue("--home-x")), y = parseFloat(cs.getPropertyValue("--home-y"));
+  return { x: isFinite(x) ? x : 50, y: isFinite(y) ? y : 75 };
+}
+
+function chat(from, ev) {
+  const say = typeof ev.say === "string" && ev.say ? clip(ev.say, 60) : "💬";
+  const to = resolveTo(ev.to);
+  if (!to || to === from) {                 // unresolved: just a speech bubble at home
+    from.say = say;
+    later(from, "say", CHAT_SHOW_MS, () => { from.say = ""; });
+    return;
+  }
+  const key = [from.id, to.id].sort().join("|");
+  let m = meetings.get(key);
+  const t = now();
+  if (!m || t - m.lastMsg > CHAT_REPLY_MS) {
+    // A pair's record lives >= CHAT_REPLY_MS (> CHAT_PAIR_GAP_MS), so new meetings per pair are rate-limited.
+    if (m) meetings.delete(key);
+    const ha = homeOf(from), hb = homeOf(to);
+    const mx = (ha.x + hb.x) / 2, my = (ha.y + hb.y) / 2;
+    const fromLeft = ha.x <= hb.x;
+    m = { a: from.id, b: to.id, startedAt: t, lastMsg: t,
+          spot: { [from.id]: { x: mx + (fromLeft ? -CHAT_GAP : CHAT_GAP), y: my, face: fromLeft ? "right" : "left" },
+                  [to.id]: { x: mx + (fromLeft ? CHAT_GAP : -CHAT_GAP), y: my, face: fromLeft ? "left" : "right" } } };
+    meetings.set(key, m);
+  }
+  m.lastMsg = t;
+  place(from, m, "talking", say);
+  place(to, m, "listening", "");
+  const endAt = () => { if (meetings.get(key) === m && now() - m.lastMsg >= CHAT_SHOW_MS - 50) leaveSpot(key, m); };
+  later(from, "chat", CHAT_SHOW_MS, endAt);
+  later(to, "chat", CHAT_SHOW_MS, endAt);
+}
+
+function place(s, m, role, say) {
+  const sp = m.spot[s.id];
+  s.chat = role; s.face = sp.face; s.chatX = +sp.x.toFixed(2); s.chatY = +sp.y.toFixed(2);
+  s.say = say;
+  render(s);
+}
+
+// Both crabs walk home; the meeting record stays for CHAT_REPLY_MS so a reply re-forms it in place.
+function leaveSpot(key, m) {
+  for (const id of [m.a, m.b]) {
+    const s = sessions.get(id);
+    if (s && s.chat) { s.chat = null; s.say = ""; render(s); }
+  }
+}
+
+function endMeeting(key, m) {
+  meetings.delete(key);
+  leaveSpot(key, m);
+}
+
 // ---------- joker ----------
 function joker() {
   for (const s of sessions.values()) if (s.role === "joker" && s.state !== "leaving") return s;
@@ -290,5 +381,7 @@ function connect() {
 fetch("quips.json").then((r) => r.json()).then((q) => { quips = q || {}; }).catch(() => {});
 setInterval(tick, 5000);
 setInterval(periodicQuip, QUIP_EVERY_MS);
-// Preload every mascot SVG first so no .body ever renders empty (svgFor never rejects).
-Promise.all([...KNOWN_ROLES, "plain"].map(svgFor)).then(connect);
+// Preload every mascot SVG first so no .body ever renders empty (svgFor never rejects),
+// but never let a hung fetch block the stream for more than 3s.
+Promise.race([Promise.all([...KNOWN_ROLES, "plain"].map(svgFor)),
+              new Promise((ok) => setTimeout(ok, 3000))]).then(connect);

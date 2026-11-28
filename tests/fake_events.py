@@ -19,6 +19,15 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CWD = ROOT
 LOCK = threading.Lock()
+SIDS = {}   # role -> session id, so the conversation thread can find the crabs
+
+CONVO = [("coder", "reviewer", "log.py is ready for review"),
+         ("reviewer", "coder", "Found a leak, fixing notes now"),
+         ("coder", "reviewer", "Fixed! Please rerun the fuzz"),
+         ("reviewer", "coder", "Passes. Ship it."),
+         ("designer", "coder", "New crab art is in"),
+         ("coder", "designer", "Looks great!"),
+         ("planner", "tester", None)]   # no summary -> say defaults to the speech emoji
 
 TOOLS = {
     "coder": [("Read", "read", "agentviz/log.py"), ("Edit", "edit", "agentviz/log.py"),
@@ -50,9 +59,15 @@ def ts():
 class Writer:
     def __init__(self, path):
         self.path = path
+        self.ident = {}   # session -> (pid, name), like log.py's pid/name fields
 
     def emit(self, session, role, event, **kw):
         line = {"ts": ts(), "session": session, "event": event, **kw}
+        pid, name = self.ident.get(session, (None, None))
+        if pid:
+            line["pid"] = pid
+        if name and event in ("SessionStart", "PreToolUse"):
+            line["name"] = name
         if role != "plain":
             line["role"] = role
         line["cwd"] = CWD
@@ -67,6 +82,8 @@ class Writer:
 
 def agent(w, role, speed, stop, rng):
     sid = "fake-%s-%04x" % (role, rng.randrange(65536))
+    w.ident[sid] = (rng.randrange(10000, 999999), "demo-" + role)
+    SIDS[role] = sid
     nap = lambda a, b: stop.wait(rng.uniform(a, b) / speed)
     claimed = role == "plain"
     w.emit(sid, "plain", "SessionStart")
@@ -104,6 +121,24 @@ def agent(w, role, speed, stop, rng):
     w.emit(sid, role, "SessionEnd")
 
 
+def conversation(w, speed, stop, rng):
+    """A little back-and-forth between crabs, addressed by pid (socket style) or by name."""
+    stop.wait(12 / speed)
+    while not stop.is_set():
+        for frm, to, say in CONVO:
+            if stop.is_set() or frm not in SIDS or to not in SIDS:
+                continue
+            sid, target = SIDS[frm], w.ident[SIDS[to]]
+            addr = str(target[0]) if rng.random() < 0.5 else target[1]   # pid or name
+            kw = {"tool": "chat", "tool_name": "SendMessage", "to": addr}
+            if say:
+                kw["say"] = say
+            w.emit(sid, frm, "PreToolUse", **kw)
+            w.emit(sid, frm, "PostToolUse", tool="chat", tool_name="SendMessage")
+            stop.wait(rng.uniform(3, 7) / speed)
+        stop.wait(rng.uniform(20, 40) / speed)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--log", default=os.environ.get("AGENTVIZ_LOG")
@@ -115,7 +150,9 @@ def main():
     rng = random.Random(a.seed)
     w, stop = Writer(a.log), threading.Event()
     print(f"fake_events: writing to {a.log} (Ctrl-C to stop)", flush=True)
-    threads = []
+    threads = [threading.Thread(target=conversation, args=(w, a.speed, stop, random.Random(rng.random())),
+                                daemon=True)]
+    threads[0].start()
     for i, role in enumerate(["coder", "reviewer", "designer", "joker", "planner", "tester", "intern", "plain"]):
         t = threading.Thread(target=agent, args=(w, role, a.speed, stop, random.Random(rng.random())),
                              daemon=True)

@@ -161,6 +161,18 @@ class ServerTest(unittest.TestCase):
         r = self.sse()
         self.assertEqual(self.read_events(r, 1)[0]["i"], 5)
 
+    def test_seek_on_line_boundary_keeps_line(self):
+        # The last 256KB start exactly at the beginning of a line: that line must be kept.
+        rest = line(1) + "\n"
+        prefix = '{"session":"s","event":"Stop","i":-1,"pad":"'
+        k = 256 * 1024 - len(rest) - len(prefix) - 3          # 3 = '"}\n'
+        pad = prefix + "z" * k + '"}\n'
+        self.assertEqual(len(pad) + len(rest), 256 * 1024)
+        self.append(line(0) + "\n" + pad + rest)
+        self.start()
+        got = self.read_events(self.sse(), 2)
+        self.assertEqual([g["i"] for g in got], [-1, 1])
+
     def test_missing_log_then_created(self):
         self.start()
         r = self.sse()
