@@ -18,7 +18,7 @@ A user-level install (any folder, mascot label shows the cwd basename) comes lat
 ## Constraints
 - Python 3 stdlib only. No npm, no build step, no CDN.
 - **log.py: never raise, always exit 0, print nothing to stdout or stderr.** Hook stdout from SessionStart or
-  UserPromptSubmit gets injected into the model's context. Target is <50ms: run as `python3 -S`, import only json/os/sys/re/time.
+  UserPromptSubmit gets injected into the model's context. Target is <50ms: run as `python3 -S`, import only json/os/sys/re/time (plus `shlex`, imported lazily for Bash only).
 - **Never log:** file contents, diffs, env, the `prompt` field, Bash arguments, URL paths or query strings.
 - Appends: one `os.write()` of one full line (cap 1KB) to an fd opened with `O_APPEND`.
 - `agentviz/events.jsonl` and `agentviz/roles/` go in `.gitignore`. There's no rotation in v1. Document `> events.jsonl` to reset.
