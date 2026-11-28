@@ -46,8 +46,7 @@ used only for the app title and the crab-count text.
   then `╵` one row lower. Max width 28 cells, wrap on word boundaries, never more than 3 lines.
 - **Asking bubble**: the same box but the border and text are `needs_you` (bold), and the tail is `▼`: `╰──────▼────────╯`. It is the only
   bubble with a coloured border.
-- **Chat bubble** (the speaker during a meeting): a heavier look so it never reads as status: double top corners are NOT used.
-  Use rounded corners with a thick base: `╭────────╮` / `│ text  │` / `╰▄▄▄┬▄▄▄▄╯`, where the `▄` run is `ui_text`-coloured,
+- **Chat bubble** (the speaker during a meeting): a heavier look so it never reads as status. Rounded corners as usual, but with a thick base: `╭────────╮` / `│ text  │` / `╰▄▄▄┬▄▄▄▄╯`, where the `▄` run is `ui_text`-coloured,
   and the tail char under the speaker is `▼` in `feed_chat`. Border `feed_chat`, text `ui_text`. Place it beside the speaker
   on the side away from the listener when there is room, otherwise above the head.
 - Never print log text raw: sanitise first (the spec). Bubble text is `ui_text` and never inherits a log-provided colour.
@@ -61,7 +60,7 @@ used only for the app title and the crab-count text.
 ```
 - Centred, `ui_modal_bg` fill, 1-cell padding inside. Border `ui_border`. Title in the top border: `ui_title` bold with a space either side.
 - The footer hint lives in the bottom border (keys `ui_highlight`, labels `ui_dim`).
-- Cursor row: `▸ ` marker plus reverse video `ui_text` on `ui_bar_bg`... use `ui_highlight` for the `▸` and bold text. Active session `●` in `ui_ok`, hooked-but-idle `○` in `ui_dim`.
+- Cursor row: a `▸ ` marker in `ui_highlight`, the row text bold `ui_text` on `ui_bar_bg`. Active session `●` in `ui_ok`, hooked-but-idle `○` in `ui_dim`.
 - Confirmation lines ("Add Claw'd hooks to …? y/N"): text `ui_text`, the `y/N` in `ui_highlight`. Errors in `ui_err`, success in `ui_ok`.
 - Help overlay: two columns, keys `ui_highlight` bold right-aligned in a 12-cell gutter, descriptions `ui_text`; section headings `ui_dim` underlined with `─`.
 - Dim the room behind a modal by halving its brightness (cheap and it focuses the eye). Do not blank it.
