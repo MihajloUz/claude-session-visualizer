@@ -23,7 +23,8 @@ Last updated: 2026-11-28 ~23:25. If the coordinator session is gone, read this a
 
 ## visual-claude TUI (docs/tui.md)
 - The MVP PASSED review at 8ed116c and is installed as ~/.local/bin/visual-claude (symlink). Run: `visual-claude`.
-- Not built yet (deferred for usage): `crew` tmux launcher + J (spec v1.2–1.2.2), A/D folder add/unhook in the S picker, tabs/left layouts.
+- herdr integration (spec v1.3): J/P in e5cf7f0, `visual-claude crew` in ca66e15. tmux was dropped. The first real crew run is the user's call.
+- Not built: A/D folder add/unhook in the S picker.
 - Nits fixed in 3a7774e (external SIGTSTP, --fps 1–60).
 
 ## Demo
