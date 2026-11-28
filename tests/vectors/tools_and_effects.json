@@ -1,0 +1,289 @@
+{
+ "name": "tool bubbles, inflight, failure flash, subagent puff, lost Post",
+ "start": "2026-11-28T12:00:00Z",
+ "steps": [
+  {
+   "ready": true
+  },
+  {
+   "ev": {
+    "session": "s",
+    "event": "SessionStart",
+    "role": "tester"
+   }
+  },
+  {
+   "advance": 2100
+  },
+  {
+   "ev": {
+    "session": "s",
+    "event": "PreToolUse",
+    "tool": "edit",
+    "tool_name": "Edit",
+    "target": "web/app.js"
+   }
+  },
+  {
+   "expect": {
+    "s": {
+     "text": "editing app.js",
+     "tool": "edit"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s",
+    "event": "PreToolUse",
+    "tool": "read",
+    "tool_name": "Read"
+   }
+  },
+  {
+   "expect": {
+    "s": {
+     "text": "reading",
+     "tool": "read"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s",
+    "event": "PreToolUse",
+    "tool": "web",
+    "tool_name": "WebSearch",
+    "target": "crab facts"
+   }
+  },
+  {
+   "expect": {
+    "s": {
+     "text": "searching crab facts"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s",
+    "event": "PreToolUse",
+    "tool": "nonsense",
+    "tool_name": "mcp__docs__read"
+   }
+  },
+  {
+   "expect": {
+    "s": {
+     "tool": "other",
+     "text": "docs__read"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s",
+    "event": "PostToolUseFailure",
+    "tool": "other",
+    "ok": false
+   }
+  },
+  {
+   "expect": {
+    "s": {
+     "fail": true,
+     "text": "oops",
+     "state": "working"
+    }
+   }
+  },
+  {
+   "advance": 2100
+  },
+  {
+   "expect": {
+    "s": {
+     "fail": false
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s",
+    "event": "PostToolUse"
+   }
+  },
+  {
+   "ev": {
+    "session": "s",
+    "event": "PostToolUse"
+   }
+  },
+  {
+   "expect": {
+    "s": {
+     "state": "working"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s",
+    "event": "PostToolUse"
+   }
+  },
+  {
+   "expect": {
+    "s": {
+     "state": "thinking"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s",
+    "event": "PostToolUse"
+   }
+  },
+  {
+   "expect": {
+    "s": {
+     "state": "thinking"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s",
+    "event": "SubagentStop"
+   }
+  },
+  {
+   "expect": {
+    "s": {
+     "text": "✓",
+     "state": "thinking"
+    }
+   }
+  },
+  {
+   "advance": 1600
+  },
+  {
+   "expect": {
+    "s": {
+     "text": "hmm…"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s",
+    "event": "PreToolUse",
+    "tool": "bash",
+    "tool_name": "Bash"
+   }
+  },
+  {
+   "advance": 301000
+  },
+  {
+   "tick": true
+  },
+  {
+   "expect": {
+    "s": {
+     "state": "idle",
+     "tool": null
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s",
+    "event": "PreToolUse",
+    "tool": "bash",
+    "tool_name": "Bash",
+    "target": "git status"
+   }
+  },
+  {
+   "expect": {
+    "s": {
+     "state": "working",
+     "text": "$ git status"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s",
+    "event": "Stop"
+   }
+  },
+  {
+   "expect": {
+    "s": {
+     "state": "waiting",
+     "tool": null
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "n",
+    "event": "PreToolUse",
+    "tool": "read",
+    "tool_name": "Read",
+    "target": "a.py"
+   }
+  },
+  {
+   "expect": {
+    "n": {
+     "state": "arriving"
+    }
+   }
+  },
+  {
+   "advance": 2100
+  },
+  {
+   "expect": {
+    "n": {
+     "state": "working",
+     "tool": "read",
+     "text": "reading a.py"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "m",
+    "event": "SessionStart"
+   }
+  },
+  {
+   "ev": {
+    "session": "m",
+    "event": "SessionEnd"
+   }
+  },
+  {
+   "expect": {
+    "m": {
+     "state": "leaving",
+     "text": "bye!"
+    }
+   }
+  },
+  {
+   "advance": 2100
+  },
+  {
+   "expect": {
+    "m": null
+   }
+  }
+ ]
+}

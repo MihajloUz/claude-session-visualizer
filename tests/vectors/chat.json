@@ -1,0 +1,284 @@
+{
+ "name": "chat meetings, swap, unresolved, pid reuse, overlap",
+ "start": "2026-11-28T12:00:00Z",
+ "homes": {
+  "a": [
+   20,
+   75
+  ],
+  "b": [
+   60,
+   75
+  ],
+  "c": [
+   50,
+   75
+  ],
+  "d": [
+   80,
+   75
+  ]
+ },
+ "steps": [
+  {
+   "ready": true
+  },
+  {
+   "ev": {
+    "session": "a",
+    "event": "SessionStart",
+    "pid": 111,
+    "name": "proj-aa",
+    "role": "coder"
+   }
+  },
+  {
+   "ev": {
+    "session": "b",
+    "event": "SessionStart",
+    "pid": 222,
+    "name": "proj-bb",
+    "role": "reviewer"
+   }
+  },
+  {
+   "advance": 2100
+  },
+  {
+   "ev": {
+    "session": "a",
+    "event": "PreToolUse",
+    "tool": "chat",
+    "tool_name": "SendMessage",
+    "to": "222",
+    "say": "Review please",
+    "pid": 111
+   }
+  },
+  {
+   "expect": {
+    "a": {
+     "chat": "talking",
+     "face": "right",
+     "text": "Review please",
+     "chat_x": 36
+    },
+    "b": {
+     "chat": "listening",
+     "face": "left",
+     "chat_x": 44
+    }
+   }
+  },
+  {
+   "advance": 8100
+  },
+  {
+   "expect": {
+    "a": {
+     "chat": null
+    },
+    "b": {
+     "chat": null
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "b",
+    "event": "PreToolUse",
+    "tool": "chat",
+    "to": "proj-aa",
+    "say": "On it!"
+   }
+  },
+  {
+   "expect": {
+    "b": {
+     "chat": "talking",
+     "face": "left",
+     "chat_x": 44,
+     "text": "On it!"
+    },
+    "a": {
+     "chat": "listening",
+     "chat_x": 36
+    }
+   }
+  },
+  {
+   "advance": 8100
+  },
+  {
+   "ev": {
+    "session": "a",
+    "event": "PreToolUse",
+    "tool": "chat",
+    "to": "99999",
+    "say": "hello?"
+   }
+  },
+  {
+   "expect": {
+    "a": {
+     "chat": null,
+     "text": "hello?"
+    },
+    "_count": 2
+   }
+  },
+  {
+   "advance": 30000
+  },
+  {
+   "ev": {
+    "session": "a",
+    "event": "PreToolUse",
+    "tool": "chat",
+    "to": "222"
+   }
+  },
+  {
+   "expect": {
+    "a": {
+     "text": "💬",
+     "chat": "talking"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "c",
+    "event": "SessionStart",
+    "pid": 222
+   }
+  },
+  {
+   "advance": 2100
+  },
+  {
+   "advance": 30000
+  },
+  {
+   "ev": {
+    "session": "a",
+    "event": "PreToolUse",
+    "tool": "chat",
+    "to": "222",
+    "say": "x"
+   }
+  },
+  {
+   "expect": {
+    "c": {
+     "chat": "listening"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "c",
+    "event": "SessionEnd"
+   }
+  },
+  {
+   "advance": 2100
+  },
+  {
+   "expect": {
+    "a": {
+     "chat": null
+    },
+    "c": null
+   }
+  },
+  {
+   "advance": 30000
+  },
+  {
+   "ev": {
+    "session": "d",
+    "event": "SessionStart",
+    "pid": 444,
+    "role": "tester"
+   }
+  },
+  {
+   "advance": 2100
+  },
+  {
+   "ev": {
+    "session": "a",
+    "event": "PreToolUse",
+    "tool": "chat",
+    "to": "proj-bb",
+    "say": "one"
+   }
+  },
+  {
+   "advance": 4000
+  },
+  {
+   "ev": {
+    "session": "a",
+    "event": "PreToolUse",
+    "tool": "chat",
+    "to": "444",
+    "say": "two"
+   }
+  },
+  {
+   "expect": {
+    "a": {
+     "chat": "talking"
+    },
+    "d": {
+     "chat": "listening"
+    }
+   }
+  },
+  {
+   "advance": 4500
+  },
+  {
+   "expect": {
+    "b": {
+     "chat": null
+    },
+    "a": {
+     "chat": "talking",
+     "text": "two"
+    }
+   }
+  },
+  {
+   "advance": 4000
+  },
+  {
+   "expect": {
+    "a": {
+     "chat": null
+    },
+    "d": {
+     "chat": null
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "a",
+    "event": "PreToolUse",
+    "tool": "chat",
+    "to": "a"
+   }
+  },
+  {
+   "expect": {
+    "a": {
+     "chat": null,
+     "text": "💬"
+    }
+   }
+  }
+ ]
+}

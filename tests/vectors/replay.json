@@ -1,0 +1,188 @@
+{
+ "name": "silent replay with ts-derived timers",
+ "start": "2026-11-28T12:00:00Z",
+ "steps": [
+  {
+   "ev": {
+    "session": "sleepy",
+    "event": "SessionStart",
+    "role": "coder"
+   },
+   "ago_ms": 1200000
+  },
+  {
+   "ev": {
+    "session": "sleepy",
+    "event": "PreToolUse",
+    "tool": "edit",
+    "target": "x"
+   },
+   "ago_ms": 900000
+  },
+  {
+   "ev": {
+    "session": "think",
+    "event": "UserPromptSubmit",
+    "role": "reviewer"
+   },
+   "ago_ms": 60000
+  },
+  {
+   "ev": {
+    "session": "gone",
+    "event": "SessionStart"
+   },
+   "ago_ms": 3600000
+  },
+  {
+   "ev": {
+    "session": "gone",
+    "event": "SessionEnd"
+   },
+   "ago_ms": 3540000
+  },
+  {
+   "ev": {
+    "session": "oldask",
+    "event": "UserPromptSubmit"
+   },
+   "ago_ms": 10800000
+  },
+  {
+   "ev": {
+    "session": "oldask",
+    "event": "Notification",
+    "ntype": "permission_prompt"
+   },
+   "ago_ms": 10800000
+  },
+  {
+   "ev": {
+    "session": "ask",
+    "event": "UserPromptSubmit"
+   },
+   "ago_ms": 1800000
+  },
+  {
+   "ev": {
+    "session": "ask",
+    "event": "Notification",
+    "ntype": "permission_prompt"
+   },
+   "ago_ms": 1800000
+  },
+  {
+   "ev": {
+    "session": "lost",
+    "event": "PreToolUse",
+    "tool": "bash"
+   },
+   "ago_ms": 360000
+  },
+  {
+   "ev": {
+    "session": "dead",
+    "event": "Stop"
+   },
+   "ago_ms": 9000000
+  },
+  {
+   "ev": {
+    "session": "chat1",
+    "event": "SessionStart",
+    "pid": 11
+   },
+   "ago_ms": 5000
+  },
+  {
+   "ev": {
+    "session": "chat2",
+    "event": "PreToolUse",
+    "tool": "chat",
+    "to": "11",
+    "say": "old"
+   },
+   "ago_ms": 4000
+  },
+  {
+   "expect": {
+    "sleepy": {
+     "state": "working",
+     "text": "",
+     "role": "coder"
+    },
+    "think": {
+     "state": "thinking",
+     "text": ""
+    },
+    "gone": null,
+    "ask": {
+     "state": "asking",
+     "text": ""
+    },
+    "chat1": {
+     "chat": null
+    },
+    "chat2": {
+     "chat": null,
+     "text": "",
+     "state": "working"
+    }
+   }
+  },
+  {
+   "ready": true
+  },
+  {
+   "expect": {
+    "sleepy": {
+     "state": "sleeping"
+    },
+    "think": {
+     "state": "thinking"
+    },
+    "oldask": null,
+    "ask": {
+     "state": "asking"
+    },
+    "lost": {
+     "state": "idle"
+    },
+    "dead": null,
+    "chat2": {
+     "state": "working"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "think",
+    "event": "PreToolUse",
+    "tool": "read",
+    "tool_name": "Read",
+    "target": "z.md"
+   }
+  },
+  {
+   "expect": {
+    "think": {
+     "state": "working",
+     "text": "reading z.md"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "brandnew",
+    "event": "SessionStart"
+   }
+  },
+  {
+   "expect": {
+    "brandnew": {
+     "state": "arriving"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,341 @@
+{
+ "name": "roles, sticky labels, notification gating, timeouts",
+ "start": "2026-11-28T12:00:00Z",
+ "steps": [
+  {
+   "ready": true
+  },
+  {
+   "ev": {
+    "session": "s1",
+    "event": "SessionStart"
+   }
+  },
+  {
+   "expect": {
+    "s1": {
+     "state": "arriving"
+    }
+   }
+  },
+  {
+   "advance": 2100
+  },
+  {
+   "expect": {
+    "s1": {
+     "state": "idle",
+     "role": "plain",
+     "label": "plain",
+     "text": ""
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s1",
+    "event": "PreToolUse",
+    "tool": "bash",
+    "tool_name": "Bash",
+    "target": "echo",
+    "role": "intern"
+   }
+  },
+  {
+   "expect": {
+    "s1": {
+     "state": "working",
+     "role": "plain",
+     "label": "intern",
+     "tool": "bash",
+     "text": "$ echo"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s1",
+    "event": "PreToolUse",
+    "tool": "bash",
+    "role": "coder"
+   }
+  },
+  {
+   "expect": {
+    "s1": {
+     "role": "coder",
+     "label": "coder"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s1",
+    "event": "PostToolUse",
+    "tool": "bash"
+   }
+  },
+  {
+   "expect": {
+    "s1": {
+     "role": "coder",
+     "state": "working"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s1",
+    "event": "PostToolUse",
+    "tool": "bash",
+    "role": "../x"
+   }
+  },
+  {
+   "expect": {
+    "s1": {
+     "role": "coder",
+     "state": "thinking",
+     "text": "hmm…"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s1",
+    "event": "Notification",
+    "ntype": "idle_prompt"
+   }
+  },
+  {
+   "expect": {
+    "s1": {
+     "state": "thinking"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s1",
+    "event": "Notification",
+    "ntype": "permission_prompt"
+   }
+  },
+  {
+   "expect": {
+    "s1": {
+     "state": "asking",
+     "text": "needs you!"
+    }
+   }
+  },
+  {
+   "advance": 3600000
+  },
+  {
+   "tick": true
+  },
+  {
+   "expect": {
+    "s1": {
+     "state": "asking"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s1",
+    "event": "Stop"
+   }
+  },
+  {
+   "expect": {
+    "s1": {
+     "state": "waiting",
+     "text": "your turn"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s1",
+    "event": "Notification"
+   }
+  },
+  {
+   "expect": {
+    "s1": {
+     "state": "waiting"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s1",
+    "event": "UserPromptSubmit"
+   }
+  },
+  {
+   "ev": {
+    "session": "s1",
+    "event": "Notification"
+   }
+  },
+  {
+   "expect": {
+    "s1": {
+     "state": "asking"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s1",
+    "event": "UserPromptSubmit"
+   }
+  },
+  {
+   "advance": 181000
+  },
+  {
+   "tick": true
+  },
+  {
+   "expect": {
+    "s1": {
+     "state": "idle",
+     "text": ""
+    }
+   }
+  },
+  {
+   "advance": 480000
+  },
+  {
+   "tick": true
+  },
+  {
+   "expect": {
+    "s1": {
+     "state": "sleeping"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s1",
+    "event": "Notification",
+    "ntype": "idle_prompt"
+   }
+  },
+  {
+   "expect": {
+    "s1": {
+     "state": "sleeping"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s1",
+    "event": "UserPromptSubmit"
+   }
+  },
+  {
+   "expect": {
+    "s1": {
+     "state": "thinking"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "s1",
+    "event": "Notification",
+    "ntype": "elicitation_dialog"
+   }
+  },
+  {
+   "advance": 7201000
+  },
+  {
+   "tick": true
+  },
+  {
+   "expect": {
+    "s1": null
+   }
+  },
+  {
+   "ev": {
+    "session": "k",
+    "event": "SessionStart",
+    "role": "coordinator"
+   }
+  },
+  {
+   "advance": 2100
+  },
+  {
+   "expect": {
+    "k": {
+     "role": "coordinator",
+     "slot": 1
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "k2",
+    "event": "SessionStart",
+    "role": "coordinator"
+   }
+  },
+  {
+   "expect": {
+    "k2": {
+     "role": "coordinator",
+     "slot": 2,
+     "state": "arriving"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "k3",
+    "event": "SessionStart",
+    "role": "QA"
+   }
+  },
+  {
+   "expect": {
+    "k3": {
+     "role": "plain",
+     "label": "plain"
+    }
+   }
+  },
+  {
+   "ev": {
+    "session": "k2",
+    "event": "SessionEnd"
+   }
+  },
+  {
+   "expect": {
+    "k2": {
+     "state": "leaving"
+    }
+   }
+  },
+  {
+   "advance": 2100
+  },
+  {
+   "expect": {
+    "k2": null,
+    "_count": 2
+   }
+  }
+ ]
+}
