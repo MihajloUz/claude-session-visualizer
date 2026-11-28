@@ -88,6 +88,8 @@ A session with no role, or with a role not in this list, is `plain`. An unknown 
 `agentviz/server.py`: a `ThreadingHTTPServer` bound to **127.0.0.1** (`--host` and `--port`, default 8765). Log path comes from `AGENTVIZ_LOG`,
 else `agentviz/events.jsonl` next to the script. log.py honors `AGENTVIZ_LOG` too.
 - Static files from `web/` only, with path traversal blocked.
+- Reject requests whose `Host` header isn't `127.0.0.1:<port>` or `localhost:<port>` (DNS rebinding).
+- Replay seeks near the end of the file (the last ~256KB, then the last 500 lines), so it never reads the whole log.
 - `GET /events` (SSE): replay the last 500 lines, then send `event: ready`, then tail. Handle a partial last line (buffer until `\n`)
   and truncation (reopen if the file got smaller). Send a keepalive `: ping` every 15s.
 
@@ -100,13 +102,15 @@ Per session: `inflight` (count), `lastTs`, `state`.
 | UserPromptSubmit | `thinking` |
 | PreToolUse | inflight++, `working`, data-tool = this tool |
 | PostToolUse / PostToolUseFailure | inflight-- (min 0). If 0 → `thinking`. Failure → data-fail for 2s |
-| Notification | `asking` (needs you: a permission prompt or a question) |
+| Notification | `asking` only if `ntype` is a permission prompt or a question (log.py logs the payload's notification type as `ntype` if this version provides one). Without `ntype`: `asking` only when the state is thinking/working. Ignored while waiting/idle/sleeping (the ~60s idle reminder after Stop must not trigger it) |
 | Stop | inflight = 0 → `waiting` (done, your turn) |
 | SubagentStop | no state change (the parent keeps going). A tiny "✓" puff is optional |
 | SessionEnd | `leaving` (2s) → removed |
 | `working` with no event for 5 min | inflight = 0 → `thinking` (a lost PostToolUse) |
-| no event for 10 min | `sleeping` |
-| sleeping for > 2h | removed without animation (dead session) |
+| `thinking` with no event for 3 min | `idle` (an Esc interrupt may not fire Stop) |
+| no event for 10 min | `sleeping`, **except `asking`, which never decays** (only the 2h removal applies) |
+| sleeping or asking for > 2h | removed without animation (dead session) |
+Roles are sticky in app.js: a line without `role` never demotes a known role.
 Timers derive from event `ts`, not wall-clock arrival. Replayed events (before `ready`) are applied silently:
 no arriving or leaving animations, no fail flashes, no bubbles. Mascots just appear in their current state.
 
