@@ -15,6 +15,11 @@ LOG_PY = os.path.join(ROOT, os.environ.get("AGENTVIZ_TEST_TARGET", "agentviz/log
 CWD = "/home/mihas/claude-code-visualizer"
 
 
+def target_has_chat():
+    with open(LOG_PY) as f:
+        return "def chat_say" in f.read()
+
+
 def run_hook(stdin, log_path, **env_over):
     if isinstance(stdin, str):
         stdin = stdin.encode()
@@ -257,7 +262,6 @@ class BashTarget(Base):
             "cd SECRET": "cd",
             "pushd SECRET && ls": "pushd",
             "  cd web/x-y.z  ;  npm test": "npm test",
-            "cd #x && SECRET": "cd",
             "python3 -m pytest 2>&1 | tail": "python3 pytest",
             "ls > SECRET.txt": "ls",
             "git status # note SECRET": "git status",
@@ -309,6 +313,11 @@ class BashTarget(Base):
                 self.assertEqual(l.get("target"), want)
                 self.assertNotIn("SECRET", json.dumps(l))
 
+
+    @unittest.skipUnless(target_has_chat(), "v3.4 fix (log_next.py)")
+    def test_cd_hash_is_comment(self):
+        # bash treats `#x && ...` as a comment, so the target is just "cd"
+        self.assertEqual(self.bt("cd #x && SECRET"), "cd")
 
     def test_fuzz_never_leaks(self):
         # argv0 is logged by design (a command literally named SECRET... is shown);
@@ -427,11 +436,6 @@ def claude_ancestor():
     return None
 
 
-def target_has_chat():
-    with open(LOG_PY) as f:
-        return "def chat_say" in f.read()
-
-
 @unittest.skipUnless(target_has_chat(), "target has no v3.4 chat support yet (test log_next.py)")
 class Chat(Base):
     def send(self, event="PreToolUse", **inp):
@@ -507,7 +511,7 @@ class Chat(Base):
 
     def test_name_from_sessions_file(self):
         home = os.path.join(self.tmp.name, "home")
-        self.write_session(home, 4242, {"name": "proj-a2", "sessionId": "SECRET-ID",
+        self.write_session(home, 4242, {"name": "proj-a2", "sessionId": "abc123",
                                         "messagingSocketPath": "/SECRET"})
         for ev in ("SessionStart", "PreToolUse"):
             with self.subTest(ev=ev):
@@ -521,8 +525,12 @@ class Chat(Base):
 
     def test_bad_sessions_file(self):
         home = os.path.join(self.tmp.name, "home")
-        for data in ("{not json", json.dumps({"name": "bad name SECRET"}), json.dumps(["x"]),
-                     json.dumps({"name": 5}), json.dumps({"name": "x" * 65})):
+        ok = {"sessionId": "abc123"}
+        for data in ("{not json", json.dumps({**ok, "name": "bad name SECRET"}), json.dumps(["x"]),
+                     json.dumps({**ok, "name": 5}), json.dumps({**ok, "name": "x" * 65}),
+                     json.dumps({"name": "stale-pid-reuse", "sessionId": "other-session"}),
+                     json.dumps({"name": "no-session-id"}),
+                     "[" * 30000 + "]" * 30000):  # deep nesting: RecursionError on older Pythons
             with self.subTest(data=data):
                 self.write_session(home, 4242, data)
                 l = self.one(hook("SessionStart"), CLAUDE_PID="4242", HOME=home)

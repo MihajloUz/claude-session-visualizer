@@ -19,7 +19,7 @@ TOOL_EVENTS = {"PreToolUse", "PostToolUse", "PostToolUseFailure"}
 KIND = {"Read": "read", "Grep": "read", "Glob": "read",
         "Edit": "edit", "Write": "edit", "NotebookEdit": "edit", "MultiEdit": "edit",
         "Bash": "bash", "BashOutput": "bash", "WebFetch": "web", "WebSearch": "web",
-        "Agent": "agent", "Task": "agent"}
+        "Agent": "agent", "Task": "agent", "SendMessage": "chat"}
 ROLE_WORD = r"[a-z][a-z0-9-]{1,20}"
 ROLE_RE = re.compile(r"\s*echo\s+agentviz-role=(" + ROLE_WORD + r")\s*")
 ARGV0 = re.compile(r"[A-Za-z0-9._+-]{1,32}")
@@ -48,7 +48,7 @@ INTERP = {"python", "python3", "node"}
 CD = {"cd", "pushd", "popd"}
 # The only cd prefix we look past: raw text `cd X && rest` / `cd X; rest`, X plain (no quotes,
 # escapes, $, backticks, redirections or separators). Anything else with a leading cd logs "cd".
-CD_PREFIX = re.compile(r"\s*cd\s+[^\s<>|&;$`'\"\\]+\s*(?:&&|;)\s*(.*)\Z", re.S)
+CD_PREFIX = re.compile(r"\s*cd\s+[^\s<>|&;$`'\"\\#]+\s*(?:&&|;)\s*(.*)\Z", re.S)
 # Wrappers that are skipped to find the real command, with their flags that take an argument.
 WRAPPERS = {"sudo": {"-u", "-g", "-p", "-C", "-D", "-h", "-U", "-r", "-t"},
             "env": {"-u", "-C", "-S", "--unset", "--chdir", "--split-string"},
@@ -229,6 +229,76 @@ def target_of(tool, inp, cwd):
     return clip(v) if v else None
 
 
+# ---------- chat (SendMessage) ----------
+SAY_WORD = re.compile(r"[A-Za-z][a-z]{0,15}[.,!?:]?")
+NAME_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
+SOCK_RE = re.compile(r".*/cc-socks/(\d{1,7})\.sock")
+REF_SUFFIX = re.compile(r"\s*\[[0-9a-f]{1,16}\]\Z")
+
+
+def chat_say(inp):
+    """The summary through a word allowlist: every other word becomes an ellipsis. Body never read."""
+    summ = inp.get("summary")
+    if not isinstance(summ, str) or not summ.strip():
+        return "\U0001f4ac"
+    out = []
+    for w in summ.split():
+        w = w if SAY_WORD.fullmatch(w) else "\u2026"
+        if not (w == "\u2026" and out and out[-1] == "\u2026"):
+            out.append(w)
+    say = " ".join(out)
+    if len(say) > 60:
+        say = say[:60].rsplit(" ", 1)[0] if " " in say[:60] else say[:60]
+    return say
+
+
+def chat_to(inp):
+    to = inp.get("to")
+    if not isinstance(to, str):
+        return None
+    m = SOCK_RE.fullmatch(to)
+    if m:
+        return m.group(1)
+    to = REF_SUFFIX.sub("", to)          # "name [ref]" -> "name"
+    return to if NAME_RE.fullmatch(to) else None
+
+
+# ---------- which Claude Code process are we under ----------
+def claude_pid():
+    v = os.environ.get("CLAUDE_PID", "")
+    if re.fullmatch(r"[1-9]\d{0,6}", v):
+        return int(v)
+    try:
+        p, seen = os.getppid(), set()
+        for _ in range(8):
+            if p <= 1 or p in seen:
+                return None
+            seen.add(p)
+            with open("/proc/%d/stat" % p, "rb") as f:
+                st = f.read(1024).decode("ascii", "replace")
+            r = st.rindex(")")
+            if st[st.index("(") + 1:r] in ("claude", "node"):
+                return p
+            p = int(st[r + 2:].split()[1])
+    except Exception:
+        pass
+    return None
+
+
+def session_name(pid, session_id):
+    """Only the `name` key of ~/.claude/sessions/<pid>.json, and only if that file is this session's
+    (a dead session's file can survive pid reuse)."""
+    try:
+        with open(os.path.join(os.path.expanduser("~"), ".claude", "sessions", "%d.json" % pid), "rb") as f:
+            d = json.loads(f.read(65536))
+        if not isinstance(d, dict) or not session_id or d.get("sessionId") != session_id:
+            return None
+        n = d.get("name")
+        return n if isinstance(n, str) and NAME_RE.fullmatch(n) else None
+    except Exception:           # incl. RecursionError on deeply nested JSON
+        return None
+
+
 # ---------- roles ----------
 def claim_role(sid, inp):
     cmd = inp.get("command") if isinstance(inp, dict) else None
@@ -284,10 +354,22 @@ def build(d):
             role = claim_role(sid, inp)
         if event == "PostToolUseFailure":
             line["ok"] = False
+        if tool == "SendMessage" and event == "PreToolUse" and isinstance(inp, dict):
+            line["say"] = chat_say(inp)
+            to = chat_to(inp)
+            if to:
+                line["to"] = to
     if event == "Notification":
         nt = d.get("notification_type")
         if isinstance(nt, str) and re.fullmatch(r"[a-z_]{1,32}", nt):
             line["ntype"] = nt
+    pid = claude_pid()
+    if pid:
+        line["pid"] = pid
+        if event in ("SessionStart", "PreToolUse"):
+            name = session_name(pid, raw_sid)
+            if name:
+                line["name"] = name
     role = role or read_role(sid)
     if role:
         line["role"] = role
@@ -296,7 +378,7 @@ def build(d):
 
 
 def encode(line):
-    for drop in (None, "cwd", "target"):
+    for drop in (None, "cwd", "target", "say"):
         if drop:
             line.pop(drop, None)
         data = (json.dumps(line, separators=(",", ":")) + "\n").encode()
