@@ -2,6 +2,8 @@
 
 ![Claw'd Studio: a crew of Claude crabs in a pixel studio](docs/screenshot.png)
 
+# DISCLAIMER: WAS WRITTEN MOSTLY BY AGENTS
+
 A cozy little room where every Claude Code session working in this folder shows up as a crab.
 Crabs walk in when a session starts, fiddle with tool-specific props while they work, look thoughtful
 between steps, wave for your attention when a session needs you, nap when things go quiet, and walk out
