@@ -7,20 +7,50 @@ Crabs walk in when a session starts, fiddle with tool-specific props while they 
 between steps, wave for your attention when a session needs you, nap when things go quiet, and walk out
 when the session ends. When two sessions message each other, their crabs meet in the middle for a chat.
 
+There are two ways to watch the room. Both read the same event log:
+
+- **`visual-claude`**, a full-screen pixel-art terminal app (TUI). No server needed.
+- **The web app**, a page served from `localhost`.
+
 ```
-Claude Code ──hook──▶ agentviz/log.py ──▶ agentviz/events.jsonl ──▶ agentviz/server.py ──SSE──▶ web/
+Claude Code ──hook──▶ agentviz/log.py ──▶ agentviz/events.jsonl ──┬──▶ visual-claude (reads the log directly)
+                                                                  └──▶ agentviz/server.py ──SSE──▶ web/
 ```
 
 Python 3 standard library only. No npm, no build step.
 
-## Run it
+## Terminal app (`visual-claude`)
+
+```sh
+python3 agentviz/install.py --bin     # links ~/.local/bin/visual-claude to this checkout (once)
+visual-claude                         # or: python3 -m agentviz.tui
+```
+
+Flags: `--folder DIR` (start filtered to one folder), `--log PATH`, `--theme auto|dark|light`,
+`--no-motion`, `--fps N` (1-60, default 12). It needs a real terminal; if it ever dies without
+restoring it, run `reset`.
+
+| Key | Action |
+|---|---|
+| `S` | folder picker: choose which folder to watch. `A` adds hooks to a folder, `D` removes them |
+| `←` `→` / `Tab` | select a crab, `Enter` for its details |
+| `N` | jump to the next crab that needs you |
+| `F` / `C` | toggle the activity feed / the chat history |
+| `T` / `M` / `Space` | cycle the theme / toggle motion / pause |
+| `J` / `P` | herdr only: focus the selected crab's pane / send it a prompt |
+| `?` | help, `Q` quit |
+
+`visual-claude crew [DIR] --roles coder,reviewer` opens a herdr workspace with the crab room plus one
+Claude Code session per role. Full spec in [`docs/tui.md`](docs/tui.md).
+
+## Web app
 
 ```sh
 python3 agentviz/server.py          # then open http://localhost:8765
 ```
 
 The hooks in `.claude/settings.json` are already set up, so any Claude Code session started in this folder
-appears automatically. (A session that was already running may need `/hooks` approval or a restart.)
+appears automatically in either app. (A session that was already running may need `/hooks` approval or a restart.)
 
 No sessions handy? Watch a fake crew instead, without touching the real log:
 
