@@ -18,6 +18,7 @@ import traceback
 import tty
 
 from . import herdr
+from . import text as TX
 from . import model as M
 from . import view as V
 from .art import Art, layout_for
@@ -131,8 +132,11 @@ def known_folders(model):
     try:
         sys.path.insert(0, os.path.join(REPO, "agentviz"))
         import install  # noqa: E402
-        for settings_path in install.installs():
-            out[os.path.dirname(os.path.dirname(settings_path))] = True
+        for settings_path, info in install.installs().items():
+            where = info.get("where") if isinstance(info, dict) else None
+            # the registry key is the RESOLVED settings file (maybe a symlink target); "where" is the folder
+            folder = where if isinstance(where, str) and os.path.isabs(where) else os.path.dirname(os.path.dirname(settings_path))
+            out[folder] = True
     except Exception:
         pass
     out.setdefault(REPO, True)
@@ -312,7 +316,10 @@ class App:
             self.toast("resume (Space) before changing hooks", False)
             return
         inst = install_mod()
-        files = [p for p in inst.installs() if os.path.dirname(os.path.dirname(p)) == e["path"]]
+        mine = {os.path.realpath(f) for f in inst.project_files(e["path"])}     # also finds symlinked settings
+        files = [p for p, info in inst.installs().items()
+                 if p in mine or (isinstance(info, dict) and info.get("where") == e["path"])
+                 or os.path.dirname(os.path.dirname(p)) == e["path"]]
         if not files:
             self.toast("no Claw'd hooks recorded for that folder", False)
             return
@@ -412,7 +419,8 @@ class App:
                     ui.message = (err, "ui_err")
                 else:
                     target = os.path.join(real, ".claude", "settings.local.json")
-                    ui.confirm = "Add Claw'd hooks to %s ?" % target
+                    hidden = " (the name has hidden characters!)" if TX.safe(target) != target else ""
+                    ui.confirm = "Add Claw'd hooks to %s ?%s" % (target, hidden)
                     self.pending = lambda: self.do_add(real)
                     ui.modal = "confirm"
             elif k == "enter":

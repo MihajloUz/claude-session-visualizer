@@ -4,6 +4,7 @@
 const fs = require("fs"), path = require("path"), vm = require("vm"), assert = require("assert");
 const ROOT = path.join(__dirname, "..");
 const APP = fs.readFileSync(path.join(ROOT, "web", "app.js"), "utf8");
+let SNAPS = null;     // record mode (tests/test_parity_fuzz.py): `{snap:true}` steps dump every session
 
 function mkEl() {
   const e = { dataset: {}, hidden: true, style: { p: {}, setProperty(k, v) { this.p[k] = v; }, removeProperty(k) { delete this.p[k]; } },
@@ -54,7 +55,14 @@ function runVector(vec) {
         es.onmessage({ data: JSON.stringify(ev) });
       } else if (step.advance !== undefined) { T += step.advance; fire(); }
       else if (step.tick) vm.runInContext("tick()", ctx);
-      else if (step.expect) {
+      else if (step.snap) {
+        const out = {};
+        for (const [sid, s] of ctx.__sessions) out[sid] = { state: s.state, role: s.el.dataset.role,
+          label: s.el.querySelector(".label").textContent, slot: s.slot, chat: s.el.dataset.chat || null,
+          face: s.el.dataset.face || null, text: s.el.querySelector(".bubble").textContent,
+          tool: s.tool === undefined ? null : s.tool, fail: !!s.fail, chat_x: s.chatX === undefined ? null : s.chatX };
+        SNAPS.push(out);
+      } else if (step.expect) {
         for (const [sid, want] of Object.entries(step.expect)) {
           if (sid === "_count") { assert.equal(ctx.__sessions.size, want, where); continue; }
           const s = ctx.__sessions.get(sid);
@@ -73,6 +81,16 @@ function runVector(vec) {
 }
 
 (async () => {
+  if (process.argv[2]) {          // record mode: a JSON list of vectors in, a list of snapshot lists out
+    const out = [];
+    for (const vec of JSON.parse(fs.readFileSync(process.argv[2], "utf8"))) {
+      SNAPS = [];
+      await runVector(vec);
+      out.push(SNAPS);
+    }
+    process.stdout.write(JSON.stringify(out));
+    return;
+  }
   const dir = path.join(__dirname, "vectors");
   const files = fs.readdirSync(dir).filter((f) => f.endsWith(".json")).sort();
   for (const f of files) await runVector(JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")));

@@ -49,12 +49,14 @@ def run_in_pty(keys, log, kill=None, env_extra=None):
         os.kill(pid, kill)
     else:
         os.write(fd, keys)
-    while time.time() < deadline and drain(0.2):
+    done, status = 0, 0
+    while time.time() < deadline:
+        alive = drain(0.2)              # False once the pty hits EOF; the child may not be reapable yet
         done, status = os.waitpid(pid, os.WNOHANG)
         if done:
             break
-    else:
-        done, status = os.waitpid(pid, os.WNOHANG)
+        if not alive:
+            time.sleep(0.05)
     if not done:
         os.kill(pid, signal.SIGKILL)
         _, status = os.waitpid(pid, 0)

@@ -95,7 +95,7 @@ class PickerFlow(unittest.TestCase):
         self.assertEqual(self.app.ui.input, "my proj/")
         self.keys("enter")
         self.assertEqual(self.app.ui.modal, "confirm")
-        self.assertIn(os.path.realpath(self.settings()), self.app.ui.confirm)
+        self.assertIn(os.path.join(os.path.realpath(self.proj), ".claude", "settings.local.json"), self.app.ui.confirm)
         self.app.key(answer)
 
     def test_no_writes_without_y(self):
@@ -128,6 +128,35 @@ class PickerFlow(unittest.TestCase):
         self.keys("D")
         self.assertNotEqual(self.app.ui.modal, "confirm")
         self.assertIn("by hand", self.app.ui.toast[0])
+
+    def test_hidden_characters_flagged(self):
+        odd = os.path.join(self.tmp.name, "pro\u202ej")
+        os.makedirs(odd)
+        self.app.launch_cwd = self.tmp.name
+        self.keys("S", "A", "pro\u202ej")
+        self.assertEqual(self.app.ui.input, "proj")          # typing can't insert invisible chars...
+        self.app.ui.input = ""
+        self.keys("pro", "tab")                              # ...but a name on disk can arrive via Tab
+        self.assertEqual(self.app.ui.input, "pro\u202ej/")
+        self.keys("enter")
+        self.assertIn("hidden characters", self.app.ui.confirm)
+
+    def test_unhook_symlinked_settings(self):
+        real = os.path.join(self.tmp.name, "dot")
+        os.makedirs(real)
+        os.makedirs(os.path.join(self.proj, ".claude"))
+        with open(os.path.join(real, "s.json"), "w") as f:
+            f.write("{}")
+        os.symlink(os.path.join(real, "s.json"), self.settings())
+        self.add("y")
+        self.app.key("x")
+        self.keys("S")
+        self.app.ui.picker_idx = next(n for n, e in enumerate(self.app.ui.picker) if e.get("path") == os.path.realpath(self.proj))
+        self.keys("D")
+        self.assertEqual(self.app.ui.modal, "confirm")
+        self.app.key("y")
+        with open(os.path.join(real, "s.json")) as f:
+            self.assertNotIn("agentviz/log.py", f.read())
 
     def test_paused_refuses(self):
         self.app.ui.paused = True
