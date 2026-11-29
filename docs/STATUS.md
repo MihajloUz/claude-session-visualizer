@@ -24,7 +24,7 @@ Last updated: 2026-11-28 ~23:25. If the coordinator session is gone, read this a
 ## visual-claude TUI (docs/tui.md)
 - The MVP PASSED review at 8ed116c and is installed as ~/.local/bin/visual-claude (symlink). Run: `visual-claude`.
 - herdr integration (spec v1.3): J/P in e5cf7f0, `visual-claude crew` in ca66e15. tmux was dropped. The first real crew run is the user's call.
-- Not built: A/D folder add/unhook in the S picker.
+- A/D folder add/unhook in the S picker: done (9376d75, 2bef9c3). Parity fuzz in tests/test_parity_fuzz.py. Suite 170/170. Everything in the spec is built.
 - Nits fixed in 3a7774e (external SIGTSTP, --fps 1–60).
 
 ## Demo
