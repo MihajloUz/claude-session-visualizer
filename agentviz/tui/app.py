@@ -148,8 +148,63 @@ def picker_entries(model):
     items = sorted(folders.items(), key=lambda kv: (-counts.get(kv[0], 0), os.path.basename(kv[0])))
     for path, hooked in items:
         rows.append({"label": os.path.basename(path.rstrip("/")) or path, "path": path,
-                     "crabs": counts.get(path, 0), "hooked": hooked})
+                     "crabs": counts.get(path, 0), "hooked": hooked, "own": path == REPO})
+    rows.append({"add": True, "label": "+ Add folder…", "path": None, "crabs": 0})
     return rows
+
+
+def install_mod():
+    p = os.path.join(REPO, "agentviz")
+    if p not in sys.path:
+        sys.path.insert(0, p)
+    import install
+    return install
+
+
+COMPLETE_CAP = 200
+
+
+def resolve_path(text, cwd):
+    """(realpath, error). `~` only at the start; relative paths are relative to the launch cwd."""
+    t = (text or "").strip()
+    if not t:
+        return None, "type a folder path"
+    if "\x00" in t:
+        return None, "invalid path"
+    t = os.path.expanduser(t) if t.startswith("~") else t
+    p = os.path.realpath(t if os.path.isabs(t) else os.path.join(cwd, t))
+    if not os.path.isdir(p):
+        return None, "not a directory: %s" % p
+    return p, ""
+
+
+def complete_path(text, cwd):
+    """Tab completion of directory names: (new text, matches shown)."""
+    t = text or ""
+    exp = os.path.expanduser(t) if t.startswith("~") else t
+    full = exp if os.path.isabs(exp) else os.path.join(cwd, exp)
+    d, prefix = os.path.split(full)
+    names = []
+    try:
+        with os.scandir(d or "/") as it:
+            for e in it:
+                if len(names) >= COMPLETE_CAP:
+                    break
+                try:
+                    if e.name.startswith(prefix) and e.is_dir() and (prefix.startswith(".") or not e.name.startswith(".")):
+                        names.append(e.name)
+                except OSError:
+                    continue
+    except OSError:
+        return t, []
+    names.sort()
+    if not names:
+        return t, []
+    common = os.path.commonprefix(names)
+    head = t[:len(t) - len(prefix)] if prefix else t
+    if len(names) == 1:
+        return head + names[0] + "/", names
+    return head + common, names
 
 
 # ------------------------------------------------------------------ keys
@@ -218,6 +273,65 @@ class App:
         self.last_key = None
         self.running = True
         self.say_to = None
+        self.pending = None
+        self.launch_cwd = os.getcwd()
+
+    # -------------------------------------------------------------- folder add / unhook (via install.py, no shell)
+    def start_add(self):
+        if self.ui.paused:
+            self.toast("resume (Space) before changing hooks", False)
+            return
+        ui = self.ui
+        ui.input_mode, ui.input, ui.input_title = "add", "", "Add folder"
+        ui.input_note = "Path (~ ok; relative to %s)  Tab completes" % self.launch_cwd
+        ui.message = ("", "ui_text")
+        ui.modal = "input"
+
+    def do_add(self, real):
+        if self.ui.paused:
+            self.toast("resume (Space) before changing hooks", False)
+            return
+        inst = install_mod()
+        try:
+            rc, msgs = inst.apply(os.path.join(real, ".claude", "settings.local.json"), real, False, True, False, False)
+        except (inst.SettingsError, OSError) as e:
+            rc, msgs = 2, ["error: %s" % e]
+        if rc == 0:
+            msgs.append("Sessions there show up once they (re)start, or after approving the hooks via /hooks.")
+        self.ui.message = ("  ".join(m.replace("\n", " ") for m in msgs), "ui_ok" if rc == 0 else "ui_err")
+        self.ui.modal = "message"
+
+    def start_unhook(self, e):
+        if e.get("add") or not e.get("path"):
+            self.toast("pick a folder first", False)
+            return
+        if e.get("own"):
+            self.toast("this checkout's hooks are set up by hand; not changed here", False)
+            return
+        if self.ui.paused:
+            self.toast("resume (Space) before changing hooks", False)
+            return
+        inst = install_mod()
+        files = [p for p in inst.installs() if os.path.dirname(os.path.dirname(p)) == e["path"]]
+        if not files:
+            self.toast("no Claw'd hooks recorded for that folder", False)
+            return
+        self.ui.confirm = "Remove Claw'd hooks from %s ?" % ", ".join(files)
+        self.pending = lambda: self.do_unhook(e["path"], files)
+        self.ui.modal = "confirm"
+
+    def do_unhook(self, path, files):
+        inst = install_mod()
+        out, worst = [], 0
+        for f in files:
+            try:
+                rc, msgs = inst.apply(f, path, True, True, False, False)
+            except (inst.SettingsError, OSError) as err:
+                rc, msgs = 2, ["error: %s" % err]
+            worst = max(worst, rc)
+            out += msgs
+        self.ui.message = ("  ".join(m.replace("\n", " ") for m in out), "ui_ok" if worst == 0 else "ui_err")
+        self.ui.modal = "message"
 
     def toast(self, msg, ok):
         self.ui.toast = (msg, "ui_ok" if ok else "ui_err", M.now_ms() + 4000)
@@ -271,6 +385,10 @@ class App:
                 ui.picker_idx = max(0, ui.picker_idx - 1)
             elif k == "down":
                 ui.picker_idx = min(len(ui.picker) - 1, ui.picker_idx + 1)
+            elif k in ("a", "A") or (k == "enter" and ui.picker and ui.picker[ui.picker_idx].get("add")):
+                self.start_add()
+            elif k in ("d", "D") and ui.picker:
+                self.start_unhook(ui.picker[ui.picker_idx])
             elif k == "enter" and ui.picker:
                 e = ui.picker[ui.picker_idx]
                 ui.folder = e["path"]
@@ -284,11 +402,26 @@ class App:
                 ui.modal = None
             elif k == "backspace":
                 ui.input = ui.input[:-1]
+            elif k == "tab" and ui.input_mode == "add":
+                ui.input, names = complete_path(ui.input, self.launch_cwd)
+                ui.message = (("%d matches: " % len(names) + "  ".join(names[:8])) if len(names) > 1
+                              else "" if names else "no matching folders", "ui_dim")
+            elif k == "enter" and ui.input_mode == "add":
+                real, err = resolve_path(ui.input, self.launch_cwd)
+                if err:
+                    ui.message = (err, "ui_err")
+                else:
+                    target = os.path.join(real, ".claude", "settings.local.json")
+                    ui.confirm = "Add Claw'd hooks to %s ?" % target
+                    self.pending = lambda: self.do_add(real)
+                    ui.modal = "confirm"
             elif k == "enter":
                 if ui.input.strip():
                     s = self.model.sessions.get(self.say_to)
                     who = s.shown_label if s else "this crab"
                     ui.confirm = "Send to %s: \"%s\" ?" % (who, herdr.clean_prompt(ui.input).strip())
+                    text = ui.input
+                    self.pending = lambda: self.toast(*reversed(herdr.prompt(self.say_to, text)))
                     ui.modal = "confirm"
             elif k == "space":
                 ui.input += " "
@@ -297,11 +430,11 @@ class App:
             return
         if ui.modal == "confirm":
             ui.modal = None
-            if k in ("y", "Y"):
-                ok, msg = herdr.prompt(self.say_to, ui.input)
-                self.toast(msg, ok)
+            act, self.pending = self.pending, None
+            if k in ("y", "Y") and act:
+                act()
             else:
-                self.toast("not sent", True)
+                self.toast("cancelled", True)
             return
         if ui.modal:
             if k in ("q", "Q") and ui.modal != "input":
@@ -363,6 +496,7 @@ class App:
                     self.toast(why, False)
                 else:
                     self.say_to = s.id
+                    ui.input_mode, ui.message = "say", ("", "ui_text")
                     ui.input, ui.input_title = "", "Say to " + s.shown_label
                     ui.input_note = "Typed into its Claude Code prompt as if you typed it there.  Enter: review  Esc: cancel"
                     ui.modal = "input"

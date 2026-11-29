@@ -144,7 +144,7 @@ def _create(path, data, mode, owner):
         os.close(fd)
 
 
-def write(path, settings, st_before):
+def write(path, settings, st_before, msgs=None):
     """Back up and atomically replace `path` (already resolved), keeping mode and owner.
     Aborts if the file changed since it was loaded (e.g. Claude Code wrote it meanwhile)."""
     d = os.path.dirname(path)
@@ -160,7 +160,8 @@ def write(path, settings, st_before):
             n += 1
             p = "%s-%d" % (bak, n)
         _create(p, original, mode, owner)
-        print("backed up %s -> %s" % (path, p))
+        if msgs is not None:
+            msgs.append("backed up %s -> %s" % (path, p))
     tmp = os.path.join(d, ".%s.agentviz-%d.tmp" % (os.path.basename(path), os.getpid()))
     data = (json.dumps(settings, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
     _create(tmp, data, mode, owner)
@@ -232,40 +233,51 @@ def conflicts(target, is_user):
 
 # ---------------------------------------------------------------- actions
 def apply(path, label, uninstall, do_write, force, is_user):
+    """Install or remove our hooks in one settings file. Never prints: returns (rc, messages).
+    rc 0 = ok, 3 = refused (duplicate hooks elsewhere). Raises SettingsError/OSError on bad files."""
+    msgs = []
     shown = path
     path = resolve(path)
     if path != shown:
-        print("%s is a symlink; editing its target %s" % (shown, path))
+        msgs.append("%s is a symlink; editing its target %s" % (shown, path))
     cur, st = load(path)
     new = strip(cur) if uninstall else with_ours(cur)
     if new == cur:
-        print("nothing to remove from %s" % path if uninstall
-              else "agentviz hooks already installed in %s" % path)
+        msgs.append("nothing to remove from %s" % path if uninstall
+                    else "agentviz hooks already installed in %s" % path)
         track(path, label, not uninstall)    # keep the registry honest either way
-        return 0
+        return 0, msgs
     if not uninstall and not force:
         dup = conflicts(path, is_user)
         if dup:
-            print("error: agentviz hooks are already in:\n  " + "\n  ".join(dup) +
-                  "\nSessions would log every event twice. Remove those first, e.g.\n"
-                  "  python3 agentviz/install.py --project <dir> --uninstall\n"
-                  "or pass --force to install anyway.", file=sys.stderr)
-            return 3
+            msgs.append("error: agentviz hooks are already in:\n  " + "\n  ".join(dup) +
+                        "\nSessions would log every event twice. Remove those first, e.g.\n"
+                        "  python3 agentviz/install.py --project <dir> --uninstall\n"
+                        "or pass --force to install anyway.")
+            return 3, msgs
     if not do_write:
         if uninstall:
-            print("Would remove the agentviz hooks from %s." % path)
+            msgs.append("Would remove the agentviz hooks from %s." % path)
         else:
-            print("Add this to %s (merged with what's there):\n" % path)
-            print(json.dumps({"hooks": {ev: [our_group(ev)] for ev in EVENTS}}, indent=2))
-        print("\nNothing written. Re-run with --write to apply (the old file is backed up first).")
-        return 0
-    write(path, new, st)
+            msgs.append("Add this to %s (merged with what's there):\n" % path)
+            msgs.append(json.dumps({"hooks": {ev: [our_group(ev)] for ev in EVENTS}}, indent=2))
+        msgs.append("\nNothing written. Re-run with --write to apply (the old file is backed up first).")
+        return 0, msgs
+    write(path, new, st, msgs)
     track(path, label, not uninstall)
-    print("%s agentviz hooks %s %s" % ("removed" if uninstall else "installed",
-                                       "from" if uninstall else "in", path))
+    msgs.append("%s agentviz hooks %s %s" % ("removed" if uninstall else "installed",
+                                             "from" if uninstall else "in", path))
     if not uninstall:
-        print("Sessions already running there may need /hooks approval or a restart.")
-    return 0
+        msgs.append("Sessions already running there may need /hooks approval or a restart.")
+    return 0, msgs
+
+
+def _emit(result):
+    """CLI only: print an (rc, messages) result."""
+    rc, msgs = result
+    for m in msgs:
+        print(m, file=sys.stderr if rc else sys.stdout)
+    return rc
 
 
 def cmd_list():
@@ -364,7 +376,7 @@ def main(argv=None):
             rc = 0
             for path, info in todo:     # one bad entry must not stop the others
                 try:
-                    rc = max(rc, apply(path, info.get("where", path), True, True, a.force, False))
+                    rc = max(rc, _emit(apply(path, info.get("where", path), True, True, a.force, False)))
                 except (SettingsError, OSError) as e:
                     print("error: %s: %s" % (path, e), file=sys.stderr)
                     rc = max(rc, 2)
@@ -374,9 +386,9 @@ def main(argv=None):
             if not os.path.isdir(d):
                 ap.error("no such directory: %s" % a.project)
             name = "settings.json" if a.shared else "settings.local.json"
-            return apply(os.path.join(d, ".claude", name), d, a.uninstall, True, a.force, False)
+            return _emit(apply(os.path.join(d, ".claude", name), d, a.uninstall, True, a.force, False))
         if a.user:
-            return apply(user_settings(), "user", a.uninstall, a.write, a.force, True)
+            return _emit(apply(user_settings(), "user", a.uninstall, a.write, a.force, True))
         ap.error("one of --project [DIR], --list, --uninstall --all, --user is required")
     except (SettingsError, OSError) as e:      # e.g. unwritable folder: a message, not a traceback
         print("error: %s" % e, file=sys.stderr)

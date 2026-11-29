@@ -36,6 +36,7 @@ class UI:
         self.message = ("", "ui_text")
         self.toast = None            # (text, colour name, until_ms)
         self.input_title = "Add folder"
+        self.input_mode = "say"      # "say" (P) | "add" (folder picker A)
         self.emoji_ok = True
         self.positions = {}          # sid -> [x%, y%] (tweened, for walking)
         self.last_frame_t = None
@@ -570,7 +571,8 @@ def _picker(sc, model, art, ui, C, cols, rows):
 
 
 def _input(sc, model, art, ui, C, cols, rows):
-    x, y, w, h = _modal_box(sc, C, cols, rows, 70, 7, ui.input_title, "⏎ review  Esc cancel")
+    x, y, w, h = _modal_box(sc, C, cols, rows, 70, 7, ui.input_title,
+                            "Tab complete  ⏎ next  Esc cancel" if ui.input_mode == "add" else "⏎ review  Esc cancel")
     bg = C["ui_modal_bg"]
     sc.text(x + 2, y + 1, ui.input_note, C["ui_dim"], bg, maxw=w - 4)
     field = w - 4

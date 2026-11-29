@@ -94,7 +94,10 @@ def ensure_hooks(dir_, ask=None):
     if not yes:
         print("ok, no hooks: the crabs in %s won't show up in the room." % dir_)
         return False
-    return install.apply(target, dir_, False, True, False, False) == 0   # never --force
+    rc, msgs = install.apply(target, dir_, False, True, False, False)    # never --force
+    for m in msgs:
+        print(m, file=sys.stderr if rc else sys.stdout)
+    return rc == 0
 
 
 def unique_name(role, taken):
